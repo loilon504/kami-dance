@@ -245,9 +245,51 @@ test('in kitty she is a real picture as wide as her walk, made from her rows', a
   expect(picture.height).toBe(image.props.rows === 5 ? 240 : 192)
   // She starts at the right end of her walk.
   expect(herX(picture)).toBe(picture.width - 170)
-  expect(await ui.find({ type: 'Client' })).toBeUndefined()
+  // No block characters: the one Client is the frames' pulse, which draws nothing.
+  expect(((await ui.findAll({ type: 'Client' })) as unknown as { key: string }[]).map(c => c.key)).toEqual(['pulse'])
   await ui.unmount()
 })
+
+test(
+  'the pulse beside her picture is told to post every frame from just before she walks, and slowly while she rests',
+  { options: { size: '7' }, timeoutMs: 30000 },
+  async ($, on) => {
+    const clock = mock.clock(on)
+    on('env.get', kitty)
+    withPictures(on)
+    on('ui.blit', () => ({ value: {} }))
+    const props = { text: SHORT, isFirstOfReply: true }
+    const ui = await $.ui.mount({
+      plugin: 'kami-dance',
+      surface: 'terminal',
+      component: 'AssistantMessage',
+      requestId: 'msg-pulse',
+      viewport: VIEW,
+      props,
+    })
+    await ui.redraw({ ...props, onScreen: { first: 0, last: SHORT_ROWS - 1, of: SHORT_ROWS } })
+    // What the pulse drew: an empty Box keyed by how often it posts.
+    const isFast = async () => ((await ui.drawn({ in: 'pulse' })) as unknown as { props: { key?: string } }).props.key === 'fast'
+    // Until fast or slow changes, post a frame each 100 ms; how long it took.
+    const until = async (fast: boolean) => {
+      let ms = 0
+      while ((await isFast()) !== fast && ms < 15000) {
+        await clock.advance(100)
+        ms += 100
+        await ui.post(ms, { in: 'pulse' })
+      }
+      expect(await isFast()).toBe(fast)
+
+      return ms
+    }
+    expect(await isFast()).toBe(false)
+    // She dances 2 s at least before her first walk: fast 300 ms before it.
+    expect(await until(true)).toBeGreaterThanOrEqual(1600)
+    // The walk and its rest after: slow again.
+    await until(false)
+    await ui.unmount()
+  },
+)
 
 // A short line and ten list items: room for a box 7 rows tall with a row
 // under it, but no words under her feet.

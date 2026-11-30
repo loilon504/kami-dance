@@ -750,6 +750,10 @@ type Kami = {
   // the last tick found her walking.
   pace: Pace
   wasWalking: boolean
+  // The pulse beside her picture (./pulse.tsx): whether it was last told to
+  // post every frame, and its posts heard since the last walk ended.
+  isPulseFast: boolean
+  pulses: number
   // Where the log goes (KAMI_DANCE_LOG); none, it is kept in memory alone.
   logPath?: string
   // The props last handed to ./dancer.tsx, kept while the window and her
@@ -1217,9 +1221,11 @@ function walkEnded($: EngineInterface, k: Kami) {
   if (report !== null) {
     note(
       k,
-      `pace ${report.perSecond}/s, gap p99 ${report.gapP99} ms, make p50 ${report.makeP50} p99 ${report.makeP99} ms`,
+      `pace ${report.perSecond}/s, gap p99 ${report.gapP99} ms, make p50 ${report.makeP50} p99 ${report.makeP99} ms, ` +
+        `pulses ${k.pulses}`,
     )
   }
+  k.pulses = 0
   void $.ui.panes().then(
     panes => {
       if (panes.some(pane => pane.id === SETTINGS_PANE)) {
@@ -1240,6 +1246,12 @@ function msNow(): number {
 // ticks keep the wall clock's time, else (a test's clock) theirs.
 function gapNow(k: Kami): number {
   return k.isWallClock ? msNow() : k.time
+}
+
+// Whether the pulse should post every frame: while she walks, and from a
+// little before a walk can start.
+function isPulseFast(k: Kami, now: number): boolean {
+  return isWalking(k.walk, now) || now >= k.walk.restUntil - 300
 }
 
 // In block characters: a step into another column moves her box, on a
@@ -1549,9 +1561,12 @@ function overlay(k: Kami, parts: Parts, look: Look, site: Site, spot: Spot): Ren
     const image = (strip: Strip) => (
       <Image key={strip.key} source={{ png: stripPng(k, c, strip, drawing, x) }} columns={span} rows={strip.rows} alt=" " />
     )
+    // No room of its own (it draws nothing): the frames' pulse.
+    k.isPulseFast = isPulseFast(k, now)
+    const pulse = <Client key="pulse" module="./pulse.tsx" props={{ fast: k.isPulseFast }} />
     const only = strips[0]
     if (strips.length === 1 && only !== undefined && only.band === undefined) {
-      return place([image(only)])
+      return place([image(only), pulse])
     }
 
     return place([
@@ -1562,6 +1577,7 @@ function overlay(k: Kami, parts: Parts, look: Look, site: Site, spot: Spot): Ren
           </Box>
         ))}
       </Box>,
+      pulse,
     ])
   }
 
@@ -1655,6 +1671,8 @@ export const register: Register = (on, options) => {
     refusal: null,
     pace: newPace(),
     wasWalking: false,
+    isPulseFast: false,
+    pulses: 0,
     spriteLoads: new Map(),
     longest: new Map(),
     handed: null,
@@ -1908,6 +1926,31 @@ export const register: Register = (on, options) => {
         {preview !== null && <Box marginTop={1}>{preview}</Box>}
       </Box>
     )
+  })
+
+  // The pulse beside her picture (./pulse.tsx) says a frame went by: while
+  // she walks, her next frame goes now, to be there for the engine's next;
+  // the answer tells the pulse whether to post every frame.
+  on('ui.message', async ($, e, next) => {
+    if (e.element !== 'pulse') {
+      return next(e)
+    }
+    const here = k.host
+    if (here === null || !k.isOn || !k.isPicture || here.id !== e.requestId) {
+      return {}
+    }
+    const now = nowOf(k)
+    if (isWalking(k.walk, now)) {
+      k.pulses += 1
+      pictureTick($, k, here, now)
+    }
+    const fast = isPulseFast(k, now)
+    if (fast === k.isPulseFast) {
+      return {}
+    }
+    k.isPulseFast = fast
+
+    return { props: { fast } }
   })
 
   on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
