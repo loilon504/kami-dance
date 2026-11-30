@@ -127,7 +127,10 @@ def main() -> int:
     record = str(out / "smoke.bin")
     argv = [claude, "--resume", SESSION, "--plugin-dir", str(MOD), "--settings", json.dumps(settings)]
     start = min(10.0, seconds / 3)
+    say = lambda line: print(f"smoke: {line}", file=sys.stderr, flush=True)
+    say(f"recording {seconds:.0f} s, height {size}, terminal {terminal}{', fresh home' if fresh else ''}")
     ptyrun.record(record, seconds, cwd, argv, env, keys, (120, 40), [start, seconds - 0.5])
+    say("measuring")
 
     text = log.read_text(encoding="utf8") if log.exists() else ""
     result = meter.measure(record, start, seconds, str(log) if log.exists() else None)

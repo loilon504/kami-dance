@@ -50,15 +50,22 @@ jobs:
         run: claude plugin test .
 
       - name: "Recorded session: kitty, height 7"
+        timeout-minutes: 4
         run: python3 -I tools/smoke.py --fresh-home --size 7 --seconds 45 --out smoke/kitty-7
 
       - name: "Recorded session: kitty, height 15"
+        if: ${{ !cancelled() }}
+        timeout-minutes: 4
         run: python3 -I tools/smoke.py --fresh-home --size 15 --seconds 45 --out smoke/kitty-15
 
       - name: "Recorded session: herdr, pictures on by the settings env alone"
+        if: ${{ !cancelled() }}
+        timeout-minutes: 4
         run: python3 -I tools/smoke.py --fresh-home --terminal herdr --size 7 --seconds 45 --out smoke/herdr
 
       - name: "Recorded session: herdr with nothing set falls back to block characters"
+        if: ${{ !cancelled() }}
+        timeout-minutes: 4
         run: python3 -I tools/smoke.py --fresh-home --terminal herdr-bare --size 7 --seconds 25 --out smoke/herdr-bare
 
       - name: Results

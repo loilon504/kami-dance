@@ -11,6 +11,7 @@ import json
 import os
 import pty
 import select
+import signal
 import struct
 import subprocess
 import sys
@@ -51,6 +52,24 @@ def tree_cpu(root: int) -> float:
     return total
 
 
+def stop(pid: int, wait: float = 5.0) -> None:
+    """Kills the command and everything it started (pty.fork made it a session and group leader), and reaps it,
+    waiting `wait` seconds at most."""
+    for kill in (lambda: os.killpg(pid, signal.SIGKILL), lambda: os.kill(pid, signal.SIGKILL)):
+        try:
+            kill()
+        except (ProcessLookupError, PermissionError):
+            pass
+    end = time.monotonic() + wait
+    while time.monotonic() < end:
+        try:
+            if os.waitpid(pid, os.WNOHANG)[0] != 0:
+                return
+        except ChildProcessError:
+            return
+        time.sleep(0.05)
+
+
 def record(out: str, seconds: float, cwd: str, argv: list[str], env: dict[str, str],
            keys: list[tuple[float, bytes]], size: tuple[int, int] = (120, 40), cpu_at: list[float] | None = None) -> dict:
     """Runs argv in a pty for `seconds`, typing `keys`; writes the record and its meta; returns the meta."""
@@ -86,11 +105,8 @@ def record(out: str, seconds: float, cwd: str, argv: list[str], env: dict[str, s
     if len(samples) == 2:
         (t0, c0), (t1, c1) = samples
         meta["cpu"] = {"from": t0, "to": t1, "cpu_seconds": c1 - c0, "cores": (c1 - c0) / (t1 - t0)}
-    try:
-        os.kill(pid, 9)
-        os.waitpid(pid, 0)
-    except (ProcessLookupError, ChildProcessError):
-        pass
+    stop(pid)
+    os.close(fd)
     json.dump(meta, open(out + ".meta.json", "w"))
     return meta
 
