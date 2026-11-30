@@ -35,8 +35,8 @@ import { isWalking, pictureSpeed, type Walk, walkAt, walkMs } from './walk'
 // frames a second, eased in and out, never more than a pixel of her picture
 // a frame. Each frame is a PNG made here (./canvas.ts) from her rows deflated
 // ahead (assets/rows, built by tools/rows.py) with her at that pixel; while
-// she walks one is sent every BLIT_MS, faster than the terminal draws, so it
-// shows a fresh one at each of its frames. Where the engine draws the
+// she walks one is sent every BLIT_GAP_MS or so, faster than the terminal
+// draws, so it shows a fresh one at each of its frames. Where the engine draws the
 // picture's alt instead (herdr unless CLAUDE_CODE_FORCE_TERMINAL_IMAGES is
 // set, tmux without passthrough), the first swap's refusal turns her to
 // sextants and says once what fixes it. A picture's cells are text the
@@ -283,11 +283,16 @@ const PICTURE_W = 168
 const PICTURE_H = 192
 const PICTURE_PAD = 1 // clear columns tools/rows.py adds either side of her
 const PICTURE_ASPECT = 0.875 // width / height of the PNGs: 7 cells by 4 rows of 1:2 cells
-// The clock: a frame sent each BLIT_MS while she walks (the engine takes 120
-// a second and draws about 60: one is fresh at each of its frames), each
-// REST_MS while she dances in place (half a drawing, so none is missed), each
-// IDLE_MS with no one to draw.
-const BLIT_MS = 9
+// The clock: while she walks it ticks each BLIT_TICK_MS, and a frame goes on
+// the first tick BLIT_GAP_MS or more after the last: about two for each of the
+// engine's frames (some 60 a second), and never more than the 120 a second it
+// takes. Each period of `$.clock.every` is a trip through the engine's main
+// thread, asked again once the last has run, so a period runs long by that
+// trip (9 ms became 11.6, now and then 20, on a macOS VM): short ticks and a
+// gap of our own keep the frames even. Each REST_MS while she dances in place
+// (half a drawing, so none is missed), each IDLE_MS with no one to draw.
+const BLIT_TICK_MS = 4
+const BLIT_GAP_MS = 8.5
 const REST_MS = 41
 const IDLE_MS = 250
 const SEXTANT_MS = 83
@@ -710,9 +715,11 @@ type Kami = {
   // Ticks of the clock in block characters, which time the asks for her next
   // window of the dance.
   frame: number
-  // The clock, at the period of what she is doing (BLIT_MS, REST_MS,
+  // The clock, at the period of what she is doing (BLIT_TICK_MS, REST_MS,
   // IDLE_MS; SEXTANT_MS in block characters).
   clock: { ms: number; cancel: () => void } | null
+  // When the last frame went while she walked, on the time `gapNow` keeps.
+  lastBlit: number
   // The time: the wall clock's where the engine's clock is it; else (a
   // test's clock) the engine's, read once, moved on by each tick's period.
   isWallClock: boolean
@@ -1158,8 +1165,8 @@ async function lookFor($: EngineInterface, k: Kami, viewport: Drawing['viewport'
   return { box, sprite, entry, root }
 }
 
-// The clock at the period of what she does now: a frame each BLIT_MS while
-// she walks in pictures, a look each REST_MS for her next drawing while she
+// The clock at the period of what she does now: BLIT_TICK_MS while she walks
+// in pictures, a look each REST_MS for her next drawing while she
 // dances in place, SEXTANT_MS in block characters, IDLE_MS with no one to
 // draw.
 function runClock($: EngineInterface, k: Kami) {
@@ -1170,7 +1177,7 @@ function runClock($: EngineInterface, k: Kami) {
       : !k.isPicture
         ? SEXTANT_MS
         : isWalking(k.walk, now) || now >= k.walk.restUntil
-          ? BLIT_MS
+          ? BLIT_TICK_MS
           : REST_MS
   if (k.clock?.ms === ms) {
     return
@@ -1227,6 +1234,12 @@ function walkEnded($: EngineInterface, k: Kami) {
 const HI_RES = (globalThis as { performance?: { now(): number } }).performance
 function msNow(): number {
   return HI_RES === undefined ? Date.now() : HI_RES.now()
+}
+
+// The time the gap between frames is kept on: the finest clock where the
+// ticks keep the wall clock's time, else (a test's clock) theirs.
+function gapNow(k: Kami): number {
+  return k.isWallClock ? msNow() : k.time
 }
 
 // In block characters: a step into another column moves her box, on a
@@ -1354,8 +1367,16 @@ function pictureTick($: EngineInterface, k: Kami, here: Host, now: number) {
   }
   const drawing = drawingAt(now)
   const x = xOf(c, k.walk, now)
-  if (!isWalking(k.walk, now) && k.sent?.drawing === drawing && k.sent.x === x) {
+  const isWalkingNow = isWalking(k.walk, now)
+  if (!isWalkingNow && k.sent?.drawing === drawing && k.sent.x === x) {
     return
+  }
+  if (isWalkingNow) {
+    const at = gapNow(k)
+    if (at - k.lastBlit < BLIT_GAP_MS) {
+      return
+    }
+    k.lastBlit = at
   }
   const t0 = msNow()
   for (const strip of c.strips) {
@@ -1365,7 +1386,7 @@ function pictureTick($: EngineInterface, k: Kami, here: Host, now: number) {
       (err: unknown) => blitAnswered($, k, { deny: String(err) }),
     )
   }
-  if (isWalking(k.walk, now)) {
+  if (isWalkingNow) {
     const t1 = msNow()
     paced(k.pace, t1, t1 - t0)
   }
@@ -1618,6 +1639,7 @@ export const register: Register = (on, options) => {
     fit: null,
     frame: 0,
     clock: null,
+    lastBlit: -Infinity,
     isWallClock: true,
     time: 0,
     isPicture: false,
