@@ -161,7 +161,9 @@ Nhật ký ghi cỡ hình đã nạp, từng tin nhắn và diff có chỗ đứ
 
 - `hooks/register.tsx`: tìm chỗ đứng, đi lại, bảng cài đặt `/dance` (mỗi dòng là một mục `userConfig` trong
   `.claude-plugin/plugin.json`).
-- `hooks/dancer.tsx`: vẽ cô bằng ký tự khối.
+- `hooks/dancer.tsx`: vẽ cô bằng ký tự khối. `hooks/pulse.tsx`: không vẽ gì, chỉ báo cho mod mỗi khung hình của
+  Claude để mod gửi ảnh tiếp theo đúng nhịp đó (đồng hồ của mod chạy chậm trên macOS: mỗi nhịp đi qua luồng chính
+  của Claude).
 - `hooks/canvas.ts`: làm ảnh PNG mỗi khung (60 khung một giây khi cô đi) từ các dòng ảnh đã nén sẵn, không cần nén lúc
   chạy. `hooks/walk.ts`: bước đi nhanh dần rồi chậm dần, mỗi khung không quá một điểm ảnh.
 - `assets/png`: 418 khung hình gốc (MV vẽ 12 hình một giây, cô nhảy đúng nhịp đó). `assets/rows`: từng dòng của mỗi
