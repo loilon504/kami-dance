@@ -1,5 +1,6 @@
-import type { ConfigRow } from 'claude-code'
+import type { ConfigRow, On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
+import { type Picture, readPng, rowsFile } from './png'
 
 // Two-frame sprites, 7 columns by 4 rows, in the shape an assets/sprites file
 // holds: a cell is '.' (empty) or glyph + fg letter + bg letter.
@@ -165,8 +166,66 @@ test('the main screen draws as the engine does', async $ => {
   await ui.unmount()
 })
 
-test('in kitty she is a real picture, swapped frame by frame', async ($, on) => {
-  on('env.get', (_, e) => ({ value: e.name === 'KITTY_WINDOW_ID' ? '1' : undefined }))
+// Her drawings and stands as rows files (assets/rows): drawing n a column of
+// opaque pixels at her left edge, its red n % 256; her stand a green one.
+const PICTURE_FILES = new Map<string, { base64: string }>()
+function pictureFile(path: string): { base64: string } | undefined {
+  const drawing = /\/assets\/rows\/f(\d{4})\.bin$/.exec(path)
+  const stand = /\/assets\/rows\/stand-(\d+)\.bin$/.exec(path)
+  if (drawing === null && stand === null) {
+    return undefined
+  }
+  let file = PICTURE_FILES.get(path)
+  if (file === undefined) {
+    const n = Number(drawing?.[1] ?? 0)
+    file = {
+      base64:
+        stand === null
+          ? rowsFile(170, 192, marked([n % 256, 0, 0, 255]))
+          : rowsFile(170, Math.round(192 / Number(stand[1])), marked([0, 255, 0, 255])),
+    }
+    PICTURE_FILES.set(path, file)
+  }
+
+  return file
+}
+
+// A row 170 pixels wide, clear but for `pixel` in its second column.
+function marked(pixel: number[]): number[] {
+  return Array.from({ length: 170 * 4 }, (_, i) => (i >= 4 && i < 8 ? (pixel[i - 4] ?? 0) : 0))
+}
+
+function kitty(_: unknown, e: { name: string }) {
+  return { value: e.name === 'KITTY_WINDOW_ID' ? '1' : undefined }
+}
+
+// Answers fs.read with her rows files, and sprites for anything else.
+function withPictures(on: On) {
+  on('fs.read', (_, e) => ({ value: pictureFile(e.path) ?? spriteFile(e.path) }))
+}
+
+// Her pixel in a picture of her walk: the left edge of her drawing, a clear
+// column before the first opaque one.
+function herX(picture: Picture): number {
+  for (let x = 0; x < picture.width; x++) {
+    if (picture.pixel(x, 0)[3] === 255) {
+      return x - 1
+    }
+  }
+
+  return -1
+}
+
+type ImageNode = { props: { source: { png: string }; columns: number; rows: number } }
+
+// The PNG a blit sends.
+function sourceOf(e: unknown): string {
+  return (e as { source: { png: string } }).source.png
+}
+
+test('in kitty she is a real picture as wide as her walk, made from her rows', async ($, on) => {
+  on('env.get', kitty)
+  withPictures(on)
   const ui = await $.ui.mount({
     plugin: 'kami-dance',
     surface: 'terminal',
@@ -176,9 +235,16 @@ test('in kitty she is a real picture, swapped frame by frame', async ($, on) => 
     props: { text: TEXT, isFirstOfReply: true },
   })
   await ui.redraw({ text: TEXT, isFirstOfReply: true, onScreen: { first: 0, last: LAID_OUT - 1, of: LAID_OUT } })
-  const image = await ui.find({ type: 'Image' })
-  expect(JSON.stringify(image)).toMatch(/assets\/png\/f\d{4}\.png/)
-  expect(JSON.stringify(image)).toContain('"columns":7')
+  const spot = (await ui.find({ key: 'spot' })) as unknown as { props: { width: number } }
+  const image = (await ui.find({ key: 'dancer' })) as unknown as ImageNode
+  expect(image.props.columns).toBe(spot.props.width)
+  // Height 4: she is 7 columns of 24 pixels, a clear one either side; her
+  // stand a row of 48 under her where she has one.
+  const picture = readPng(image.props.source.png)
+  expect(picture.width).toBe(Math.round((spot.props.width - 7) * 24) + 170)
+  expect(picture.height).toBe(image.props.rows === 5 ? 240 : 192)
+  // She starts at the right end of her walk.
+  expect(herX(picture)).toBe(picture.width - 170)
   expect(await ui.find({ type: 'Client' })).toBeUndefined()
   await ui.unmount()
 })
@@ -189,14 +255,17 @@ const SHORT = ['Short line', ...'abcdefghij'.split('').map(c => `- ${c}`)].join(
 const SHORT_ROWS = 12
 
 test(
-  'at height 7 in kitty she floats on her stand at the right, then walks by quarter columns',
-  { options: { size: '7' } },
+  'at height 7 in kitty she dances in place, then walks at 60 frames a second, a pixel a frame at most, eased',
+  { options: { size: '7' }, timeoutMs: 30000 },
   async ($, on) => {
     const clock = mock.clock(on)
-    on('env.get', (_, e) => ({ value: e.name === 'KITTY_WINDOW_ID' ? '1' : undefined }))
-    const swaps: string[] = []
+    on('env.get', kitty)
+    withPictures(on)
+    const blits: { at: number; png: string }[] = []
     on('ui.blit', (_, e) => {
-      swaps.push(JSON.stringify(e))
+      if (e.key === 'dancer') {
+        blits.push({ at: clock.now(), png: sourceOf(e) })
+      }
 
       return { value: {} }
     })
@@ -210,24 +279,54 @@ test(
       props,
     })
     await ui.redraw({ ...props, onScreen: { first: 0, last: SHORT_ROWS - 1, of: SHORT_ROWS } })
-    const leftNow = async () => String(await leftOf(ui))
+    const first = readPng(((await ui.find({ key: 'dancer' })) as unknown as ImageNode).props.source.png)
+    const right = first.width - 170
+    expect(herX(first)).toBe(right)
+    // Her stand under her, in her picture.
+    expect(first.height).toBe(192 + 27)
+    expect(first.pixel(right + 1, 192)).toEqual([0, 255, 0, 255])
 
-    // 100 columns, 2 kept clear at the edge: her 13-column box starts at the right end.
-    expect(await leftNow()).toBe('85')
-    const dancer = JSON.stringify(await ui.find({ key: 'dancer' }))
-    expect(dancer).toMatch(/assets\/walk-7\/f\d{4}-0\.png/)
-    expect(dancer).toContain('"columns":13')
-    expect(JSON.stringify(await ui.find({ key: 'stand' }))).toContain('assets/walk-7/stand-0.png')
-
-    // She dances in place for 2 to 7 s, then walks left a quarter column a tick.
-    const lefts: number[] = []
-    for (let s = 0; s < 12; s++) {
-      await clock.advance(1000)
-      lefts.push(Number(await leftNow()))
+    for (let ms = 0; ms < 12000; ms += 50) {
+      await clock.advance(50)
     }
-    expect(Math.min(...lefts)).toBeLessThan(85)
-    expect(Math.min(...lefts)).toBeGreaterThanOrEqual(53)
-    expect(swaps.some(swap => /walk-7\/f\d{4}-[123]\.png/.test(swap))).toBe(true)
+    const frames = blits.map(blit => {
+      const picture = readPng(blit.png, 1)
+      const x = herX(picture)
+
+      return { at: blit.at, x, drawing: picture.pixel(x + 1, 0)[0] ?? -1 }
+    })
+    const moved = frames.findIndex(f => f.x !== right)
+    expect(moved).toBeGreaterThan(0)
+    // Dancing in place first: a frame as her drawing changes, twelve a second
+    // (up to half a second before she moves: her eased start sends a frame a
+    // tick while still on her first pixel).
+    const resting = frames.filter(f => f.at < (frames[moved]?.at ?? 0) - 500)
+    const restSeconds = ((resting.at(-1)?.at ?? 0) - (resting[0]?.at ?? 0)) / 1000
+    expect(resting.length / restSeconds).toBeGreaterThan(10)
+    expect(resting.length / restSeconds).toBeLessThan(14)
+    expect(new Set(resting.map(f => f.drawing)).size).toBeGreaterThan(resting.length - 2)
+    // Then walking: a frame every tick, more than 60 a second, never more
+    // than a pixel on from the last.
+    // Her walk ends where she stays on a pixel for 300 ms (she rests 2 s on).
+    let end = moved
+    for (let i = moved + 1; i < frames.length; i++) {
+      if (frames[i]?.x !== frames[i - 1]?.x) {
+        end = i
+      } else if ((frames[i]?.at ?? 0) - (frames[end]?.at ?? 0) > 300) {
+        break
+      }
+    }
+    const walking = frames.slice(moved - 1, end + 1)
+    const walkSeconds = ((walking.at(-1)?.at ?? 0) - (walking[0]?.at ?? 0)) / 1000
+    expect(walking.length / walkSeconds).toBeGreaterThan(60)
+    const steps = walking.slice(1).map((f, i) => Math.abs(f.x - (walking[i]?.x ?? f.x)))
+    expect(Math.max(...steps)).toBeLessThanOrEqual(1)
+    expect(Math.min(...frames.map(f => f.x))).toBeLessThan(right - 6 * 14)
+    // Eased: slower in its first tenth than in its middle.
+    const tenth = Math.max(2, Math.floor(walking.length / 10))
+    const middle = Math.floor(walking.length / 2)
+    const gone = (from: number) => Math.abs((walking[from + tenth]?.x ?? 0) - (walking[from]?.x ?? 0))
+    expect(gone(0)).toBeLessThan(gone(middle - Math.floor(tenth / 2)))
     await ui.unmount()
   },
 )
@@ -622,6 +721,92 @@ test('in kitty the menu says she is a real picture and shows her first frame', a
   await ui.unmount()
 })
 
+// The engine's answer to a swap under herdr when Claude was not told to draw
+// pictures there (2.1.33x).
+const HERDR_REFUSAL =
+  'the Image draws its alt here: the terminal draws neither kitty placeholder images (env: terminal=herdr, ' +
+  'not asked yet) nor iTerm2 inline images (yes only on an XTVERSION reply naming iTerm2 3.5 or later)'
+
+function herdrEnv(_: unknown, e: { name: string }) {
+  return { value: e.name === 'TERM_PROGRAM' ? 'herdr' : e.name === 'TERM' ? 'xterm-256color' : undefined }
+}
+
+test('under herdr, where Claude draws her picture’s alt, she turns to sextants and says the fix once', async ($, on) => {
+  const clock = mock.clock(on)
+  on('env.get', herdrEnv)
+  on('fs.read', (_, e) => ({ value: spriteFile(e.path) }))
+  on('ui.blit', () => ({ value: { deny: HERDR_REFUSAL } }))
+  const lines: string[] = []
+  on('ui.log', (_, e) => {
+    lines.push(e.text)
+
+    return { value: undefined }
+  })
+  const props = { text: TEXT, isFirstOfReply: true }
+  const ui = await $.ui.mount({
+    plugin: 'kami-dance',
+    surface: 'terminal',
+    component: 'AssistantMessage',
+    requestId: 'msg-herdr',
+    viewport: VIEW,
+    props,
+  })
+  const onScreen = { first: 0, last: LAID_OUT - 1, of: LAID_OUT }
+  await ui.redraw({ ...props, onScreen })
+  expect(await ui.find({ type: 'Image' })).toBeDefined()
+
+  await clock.advance(1000)
+  await ui.redraw({ ...props, onScreen })
+  expect(await ui.find({ type: 'Image' })).toBeUndefined()
+  expect(JSON.stringify(await ui.drawn({ in: 'dancer' }))).toContain('▀')
+  expect(lines).toHaveLength(1)
+  expect(lines[0]).toContain('"CLAUDE_CODE_FORCE_TERMINAL_IMAGES": "1"')
+  expect(lines[0]).toContain('~/.claude/settings.json')
+
+  // The menu says so, and shows her in sextants.
+  const menu = await $.ui.mount({ ...SETTINGS_PANE, surface: 'terminal' })
+  expect(JSON.stringify(await menu.drawn())).toContain('CLAUDE_CODE_FORCE_TERMINAL_IMAGES')
+  expect(await menu.find({ type: 'Image' })).toBeUndefined()
+  await menu.unmount()
+  await ui.unmount()
+})
+
+test('under herdr with pictures forced on, she stays a picture', async ($, on) => {
+  const clock = mock.clock(on)
+  on('env.get', (_, e) => (e.name === 'CLAUDE_CODE_FORCE_TERMINAL_IMAGES' ? { value: '1' } : herdrEnv(_, e)))
+  on('ui.blit', () => ({ value: {} }))
+  const props = { text: TEXT, isFirstOfReply: true }
+  const ui = await $.ui.mount({
+    plugin: 'kami-dance',
+    surface: 'terminal',
+    component: 'AssistantMessage',
+    requestId: 'msg-herdr-forced',
+    viewport: VIEW,
+    props,
+  })
+  const onScreen = { first: 0, last: LAID_OUT - 1, of: LAID_OUT }
+  await ui.redraw({ ...props, onScreen })
+  await clock.advance(1000)
+  await ui.redraw({ ...props, onScreen })
+  expect(await ui.find({ type: 'Image' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('the menu under herdr asks the engine, and on a refusal says the fix', async ($, on) => {
+  const clock = mock.clock(on)
+  on('env.get', herdrEnv)
+  on('fs.read', (_, e) => ({ value: spriteFile(e.path) }))
+  on('ui.blit', () => ({ value: { deny: HERDR_REFUSAL } }))
+  on('ui.log', () => ({ value: undefined }))
+  const menu = await $.ui.mount({ ...SETTINGS_PANE, surface: 'terminal' })
+  expect(await menu.find({ key: 'preview' })).toBeDefined()
+  await clock.advance(500)
+  await menu.redraw(SETTINGS_PANE.props)
+  expect(JSON.stringify(await menu.drawn())).toContain('CLAUDE_CODE_FORCE_TERMINAL_IMAGES')
+  expect(await menu.find({ type: 'Image' })).toBeUndefined()
+  await menu.unmount()
+})
+
 test('with pictures off, kitty draws her in block characters', { options: { pictures: 'off' } }, async ($, on) => {
   on('env.get', (_, e) => ({ value: e.name === 'KITTY_WINDOW_ID' ? '1' : undefined }))
   on('fs.read', (_, e) => ({ value: spriteFile(e.path) }))
@@ -658,11 +843,17 @@ test('dancing in diffs only, a message hosts nobody', { options: { places: 'diff
 
 test(
   'with walking off, at height 7 in kitty she dances at the right end and stays',
-  { options: { size: '7', walk: 'off' } },
+  { options: { size: '7', walk: 'off' }, timeoutMs: 30000 },
   async ($, on) => {
     const clock = mock.clock(on)
-    on('env.get', (_, e) => ({ value: e.name === 'KITTY_WINDOW_ID' ? '1' : undefined }))
-    on('ui.blit', () => ({ value: {} }))
+    on('env.get', kitty)
+    withPictures(on)
+    const xs: number[] = []
+    on('ui.blit', (_, e) => {
+      xs.push(herX(readPng(sourceOf(e), 1)))
+
+      return { value: {} }
+    })
     const props = { text: SHORT, isFirstOfReply: true }
     const ui = await $.ui.mount({
       plugin: 'kami-dance',
@@ -673,12 +864,14 @@ test(
       props,
     })
     await ui.redraw({ ...props, onScreen: { first: 0, last: SHORT_ROWS - 1, of: SHORT_ROWS } })
-    const lefts: number[] = []
+    const right = readPng(((await ui.find({ key: 'dancer' })) as unknown as ImageNode).props.source.png).width - 170
     for (let s = 0; s < 12; s++) {
       await clock.advance(1000)
-      lefts.push(Number(await leftOf(ui)))
     }
-    expect(new Set(lefts)).toEqual(new Set([85]))
+    expect(new Set(xs)).toEqual(new Set([right]))
+    // Twelve drawings a second, a frame each.
+    expect(xs.length).toBeGreaterThan(130)
+    expect(xs.length).toBeLessThan(160)
     await ui.unmount()
   },
 )
@@ -793,11 +986,12 @@ function crossingProps(patch = CROSSING) {
 
 test('in kitty, over red and green rows, her picture is a strip a colour, each swapped', async ($, on) => {
   const clock = mock.clock(on)
-  on('env.get', (_, e) => ({ value: e.name === 'KITTY_WINDOW_ID' ? '1' : undefined }))
+  on('env.get', kitty)
+  withPictures(on)
   on('config.list', () => theme('light'))
-  const swapped = new Set<string>()
+  const swapped = new Map<string, string>()
   on('ui.blit', (_, e) => {
-    swapped.add(e.key)
+    swapped.set(e.key, sourceOf(e))
 
     return { value: {} }
   })
@@ -812,25 +1006,23 @@ test('in kitty, over red and green rows, her picture is a strip a colour, each s
   })
   await ui.redraw({ ...props, onScreen: { first: 0, last: CROSSING_ROWS - 1, of: CROSSING_ROWS } })
   expect(await topOf(ui, CROSSING_ROWS)).toBe(2)
-  // A strip for the two red rows and one for the two green, each the whole
-  // picture in a box of its rows' colour, shifted up to show its own rows.
-  const strips = JSON.stringify(await ui.find({ key: 'spot' }))
-  expect(strips).toMatch(/"height":2,"flexShrink":0,"overflow":"hidden","backgroundColor":"#ffdcdc"\},"children":\[\{"type":"Box","props":\{"marginTop":0/)
-  expect(strips).toMatch(/"height":2,"flexShrink":0,"overflow":"hidden","backgroundColor":"#dcffdc"\},"children":\[\{"type":"Box","props":\{"marginTop":-2/)
+  // A strip for the two red rows and one for the two green and her stand's,
+  // each a box of its rows' colour holding the picture's rows for it.
+  const red = (await ui.find({ key: 'ground-dancer' })) as unknown as { props: { backgroundColor?: string; height: number } }
+  const green = (await ui.find({ key: 'ground-dancer-1' })) as unknown as { props: { backgroundColor?: string; height: number } }
+  expect([red.props.backgroundColor, red.props.height]).toEqual(['#ffdcdc', 2])
+  expect([green.props.backgroundColor, green.props.height]).toEqual(['#dcffdc', 3])
+  const top = readPng(((await ui.find({ key: 'dancer' })) as unknown as ImageNode).props.source.png)
+  const bottom = readPng(((await ui.find({ key: 'dancer-1' })) as unknown as ImageNode).props.source.png)
+  // Height 4: 48 pixels a row; the bottom strip ends with her stand's row.
+  expect([top.height, bottom.height]).toEqual([96, 144])
+  const x = herX(top)
+  expect(herX(bottom)).toBe(x)
+  expect(bottom.pixel(x + 1, 143)).toEqual([0, 255, 0, 255])
   expect(await ui.findAll({ type: 'Image' })).toHaveLength(2)
-  // Her stand's bars on the green row, in its colour.
-  expect(strips).toContain('"type":"Text","props":{"color":"#f2a6c8","backgroundColor":"#dcffdc"}')
-  // The room she walks, left of her, written in the rows' colours too.
-  const before = (await ui.find({ key: 'before' })) as { children?: { props?: { backgroundColor?: string } }[] }
-  expect(before.children?.map(row => row.props?.backgroundColor)).toEqual([
-    '#ffdcdc',
-    '#ffdcdc',
-    '#dcffdc',
-    '#dcffdc',
-    '#dcffdc',
-  ])
   await clock.advance(200)
-  expect([...swapped].sort()).toEqual(['dancer', 'dancer-1'])
+  expect([...swapped.keys()].sort()).toEqual(['dancer', 'dancer-1'])
+  expect(readPng(swapped.get('dancer-1') ?? '').height).toBe(144)
   await ui.unmount()
 })
 

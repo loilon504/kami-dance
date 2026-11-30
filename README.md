@@ -5,7 +5,22 @@ tin nhắn, và trên nền xanh đỏ của phần diff khi Claude sửa file. 
 theo chữ.
 
 - Ghostty và kitty: cô là ảnh thật.
+- herdr: cô là ảnh thật sau một dòng cài đặt (xem khung dưới đây).
 - Terminal khác (Windows Terminal, ...): cô được vẽ bằng ký tự khối.
+
+> [!IMPORTANT]
+> **Dùng herdr?** Claude Code chưa nhận ra herdr vẽ được ảnh, nên không vẽ ảnh trong herdr nếu không được bật.
+> Bật một lần, cho mọi phiên, trong `~/.claude/settings.json`:
+>
+> ```json
+> { "env": { "CLAUDE_CODE_FORCE_TERMINAL_IMAGES": "1" } }
+> ```
+>
+> (File đã có mục `"env"` thì thêm dòng `"CLAUDE_CODE_FORCE_TERMINAL_IMAGES": "1"` vào đó.) Rồi mở lại Claude.
+> Chưa bật thì cô vẫn nhảy, vẽ bằng ký tự khối, và mod viết trong chat đúng dòng cần thêm.
+>
+> For agents: under herdr (`TERM_PROGRAM=herdr`), real pictures need `env.CLAUDE_CODE_FORCE_TERMINAL_IMAGES = "1"`
+> in `~/.claude/settings.json`; an alias or a mod setting the variable at runtime does not work.
 
 ## Cần có
 
@@ -29,21 +44,16 @@ Nếu được hỏi `Add marketplace?` thì gõ `y`.
 /tui fullscreen
 ```
 
-**3. Bật ảnh thật khi chạy trong herdr.** Trong herdr, Claude không biết mình đang ở Ghostty, nên phải bật ảnh
-bằng tay. Thêm lệnh `claude-kami`, dán dòng hợp với shell của bạn:
+**3. Bật ảnh thật khi chạy trong herdr.** herdr vẽ được ảnh, nhưng Claude chưa nhận ra nên phải bật một lần. Dán
+vào terminal (thêm `CLAUDE_CODE_FORCE_TERMINAL_IMAGES` vào mục `env` của `~/.claude/settings.json`, giữ nguyên
+phần còn lại):
 
 ```sh
-# bash
-echo "alias claude-kami='CLAUDE_CODE_FORCE_TERMINAL_IMAGES=1 claude'" >> ~/.bashrc && source ~/.bashrc
+python3 -c 'import json,os;p=os.path.expanduser("~/.claude/settings.json");s=json.load(open(p,encoding="utf8")) if os.path.exists(p) else {};s.setdefault("env",{})["CLAUDE_CODE_FORCE_TERMINAL_IMAGES"]="1";json.dump(s,open(p,"w",encoding="utf8"),indent=2,ensure_ascii=False)'
 ```
 
-```sh
-# zsh
-echo "alias claude-kami='CLAUDE_CODE_FORCE_TERMINAL_IMAGES=1 claude'" >> ~/.zshrc && source ~/.zshrc
-```
-
-Từ giờ trong herdr gõ `claude-kami` thay cho `claude`. Mở Claude thẳng trong Ghostty (không qua herdr) thì gõ
-`claude` như thường.
+Rồi mở lại Claude, gõ `claude` như thường, trong herdr hay thẳng trong Ghostty. Đã có alias `claude-kami` từ bản
+cũ thì xoá nó đi được.
 
 Ảnh động cần card đồ họa. Ghostty chạy không có card đồ họa (ví dụ trong WSL) sẽ tốn nhiều CPU: khi đó gõ
 `/dance` và chọn "Ảnh thật: tắt" (cô vẽ bằng ký tự khối), hoặc ẩn cô bằng `/dance off`.
@@ -77,7 +87,7 @@ lần nữa) để đóng. Trong bảng:
 |---|---|
 | Cô bé | hiện, ẩn |
 | Cao | `−` `+`, từ 3 đến 15 dòng |
-| Ảnh thật | khi terminal vẽ được (kitty, Ghostty), hoặc tắt: luôn vẽ bằng ký tự khối sextant, nhẹ máy hơn |
+| Ảnh thật | khi terminal vẽ được (kitty, Ghostty, herdr), hoặc tắt: luôn vẽ bằng ký tự khối sextant, nhẹ máy hơn |
 | Nhảy ở | tin nhắn và diff, chỉ tin nhắn, chỉ diff |
 | Đi lại | có, hoặc đứng yên nhảy tại chỗ |
 | Theme auto | nền sáng, nền tối (xem "Theme sáng và tối" dưới đây) |
@@ -122,6 +132,10 @@ claude plugin uninstall kami-dance@kami-dance
 
 ## Khi cô không hiện
 
+Terminal vẽ được ảnh mà cô lại là ký tự khối: xem dòng mod viết trong chat (bắt đầu bằng `kami-dance`), nó nói cần
+sửa gì. Trong herdr là dòng `env` ở khung đầu trang; trong tmux là `set -g allow-passthrough on` và
+`set -g focus-events on` trong `~/.tmux.conf`.
+
 Mở Claude kèm nhật ký của mod, rồi xem file đó:
 
 ```sh
@@ -141,6 +155,12 @@ Nhật ký ghi cỡ hình đã nạp, từng tin nhắn và diff có chỗ đứ
 - `hooks/register.tsx`: tìm chỗ đứng, đi lại, bảng cài đặt `/dance` (mỗi dòng là một mục `userConfig` trong
   `.claude-plugin/plugin.json`).
 - `hooks/dancer.tsx`: vẽ cô bằng ký tự khối.
-- `assets/png`: 418 khung hình gốc. `assets/sprites`: hình ký tự khối sextant từng cỡ, dựng bằng
-  `tools/blocks.py` (`python -I tools/blocks.py build . sextant <cỡ>`). `assets/walk-7`: khung đi từng phần tư cột ở cỡ 7 cho ảnh thật, dựng bằng `tools/walk.py`.
+- `hooks/canvas.ts`: làm ảnh PNG mỗi khung (60 khung một giây khi cô đi) từ các dòng ảnh đã nén sẵn, không cần nén lúc
+  chạy. `hooks/walk.ts`: bước đi nhanh dần rồi chậm dần, mỗi khung không quá một điểm ảnh.
+- `assets/png`: 418 khung hình gốc (MV vẽ 12 hình một giây, cô nhảy đúng nhịp đó). `assets/rows`: từng dòng của mỗi
+  khung và bệ đứng mỗi cỡ, đã nén, dựng bằng `tools/rows.py` (`python -I tools/rows.py .`, cần `numpy` và `pillow`).
+  `assets/sprites`: hình ký tự khối sextant từng cỡ, dựng bằng `tools/blocks.py`
+  (`python -I tools/blocks.py build . sextant <cỡ>`).
+- Đo độ mượt: `tools/ptyrun.py` chạy Claude trong một terminal giả và ghi lại mọi byte; `tools/meter.py` đếm số ảnh
+  một giây và khoảng cách giữa chúng trong bản ghi đó.
 - Chạy thử: `claude plugin test .` và `claude plugin validate .`
