@@ -132,6 +132,11 @@ claude plugin uninstall kami-dance@kami-dance
 
 ## Khi cô không hiện
 
+Gõ `/dance`: dưới bảng cài đặt có dòng **Kiểm tra** (Claude có nhận ảnh của cô ở terminal này không, và nếu không
+thì cần sửa gì) và dòng **Độ mượt** (sau khi cô đi một lượt: bao nhiêu khung một giây gửi cho Claude, khung chậm nhất
+1% cách nhau bao lâu, dựng một khung mất bao lâu). Khung chậm nhất 1% từ 16 ms trở xuống là mượt: khung hình nào
+Claude vẽ cũng có ảnh mới.
+
 Terminal vẽ được ảnh mà cô lại là ký tự khối: xem dòng mod viết trong chat (bắt đầu bằng `kami-dance`), nó nói cần
 sửa gì. Trong herdr là dòng `env` ở khung đầu trang; trong tmux là `set -g allow-passthrough on` và
 `set -g focus-events on` trong `~/.tmux.conf`.
@@ -139,7 +144,7 @@ sửa gì. Trong herdr là dòng `env` ở khung đầu trang; trong tmux là `s
 Mở Claude kèm nhật ký của mod, rồi xem file đó:
 
 ```sh
-# Linux
+# Linux, macOS
 KAMI_DANCE_LOG=/tmp/kami-dance.log claude
 ```
 
@@ -148,7 +153,8 @@ KAMI_DANCE_LOG=/tmp/kami-dance.log claude
 $env:KAMI_DANCE_LOG = "$env:TEMP\kami-dance.log"; claude
 ```
 
-Nhật ký ghi cỡ hình đã nạp, từng tin nhắn và diff có chỗ đứng hay không, và cô đang đứng ở đâu.
+Nhật ký ghi cỡ hình đã nạp, từng tin nhắn và diff có chỗ đứng hay không, cô đang đứng ở đâu, mỗi lượt đi
+(`walk ...`) và độ mượt của nó (`pace ...`).
 
 ## Cho người sửa mod
 
@@ -161,6 +167,12 @@ Nhật ký ghi cỡ hình đã nạp, từng tin nhắn và diff có chỗ đứ
   khung và bệ đứng mỗi cỡ, đã nén, dựng bằng `tools/rows.py` (`python -I tools/rows.py .`, cần `numpy` và `pillow`).
   `assets/sprites`: hình ký tự khối sextant từng cỡ, dựng bằng `tools/blocks.py`
   (`python -I tools/blocks.py build . sextant <cỡ>`).
-- Đo độ mượt: `tools/ptyrun.py` chạy Claude trong một terminal giả và ghi lại mọi byte; `tools/meter.py` đếm số ảnh
-  một giây và khoảng cách giữa chúng trong bản ghi đó.
+- Đo độ mượt: `python3 -I tools/smoke.py --size 7` mở một phiên Claude có sẵn câu trả lời trong một terminal giả
+  (`tools/ptyrun.py`, ghi lại mọi byte), rồi `tools/meter.py` đếm số ảnh một giây và khoảng cách giữa chúng trong
+  các lượt cô đi. Đạt khi từ 58 khung một giây trở lên và khung chậm nhất 1% dưới 25 ms. `--fresh-home` dùng một
+  thư mục nhà mới (như CI, cần `ANTHROPIC_API_KEY` bất kỳ), `--terminal herdr` thử herdr chỉ với `env` trong
+  settings, `--terminal herdr-bare` thử herdr không cài gì (cô phải về ký tự khối). CI (`.github/workflows/ci.yml`)
+  chạy những thứ này trên Ubuntu và macOS 15.
+- Giới hạn còn lại là của Claude: mỗi giây Claude dọn bộ nhớ một lần (8 đến 30 ms trên máy đo), lúc đó không khung
+  nào được gửi. Gửi ảnh 1x1 thay cho ảnh của cô cũng trễ y như vậy, nên làm ảnh nhỏ đi không giúp gì.
 - Chạy thử: `claude plugin test .` và `claude plugin validate .`

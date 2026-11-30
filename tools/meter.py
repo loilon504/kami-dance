@@ -38,6 +38,16 @@ def frames_of(path: str, group: float = 0.004) -> tuple[list[float], list[tuple[
     return frames, reads
 
 
+def bytes_of(path: str) -> bytes:
+    """Every byte the command wrote, the record's timestamps taken out."""
+    data, at, out = open(path, "rb").read(), 0, []
+    while at + 12 <= len(data):
+        n = struct.unpack_from("<dI", data, at)[1]
+        out.append(data[at + 12 : at + 12 + n])
+        at += 12 + n
+    return b"".join(out)
+
+
 def walks_of(log: str, wall_start: float) -> list[tuple[float, float]]:
     """The mod's logged walks as (from, to) seconds into the record."""
     out = []

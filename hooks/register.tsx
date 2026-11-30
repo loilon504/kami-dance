@@ -1,5 +1,6 @@
 import type { EngineInterface, Register, RenderNode } from 'claude-code'
 import { type Layer, parseRows, png, type Rows as CanvasRows } from './canvas'
+import { newPace, type Pace, paced, paceReport, paceStopped } from './pace'
 import { isWalking, pictureSpeed, type Walk, walkAt, walkMs } from './walk'
 
 // The dancer of "Shukusei!! Loli Kami Requiem" over the chat.
@@ -295,6 +296,9 @@ const SEXTANT_MS = 83
 const DENIES_BEFORE_REDRAW = 30
 // How long after the menu draws her picture it asks whether it is drawn.
 const PROBE_MS = 150
+// Frames handed to Claude no further apart than one of its own frames (about
+// 16 ms at its 60 a second): each it draws has her moved on.
+const SMOOTH_GAP_MS = 16
 // A clear pixel, her picture until her rows are read.
 const CLEAR_PNG =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR42mNgAAIAAAUAAen63NgAAAAASUVORK5CYII='
@@ -734,6 +738,11 @@ type Kami = {
   // The engine's refusal when it draws her picture's alt, not the picture:
   // from then on she is drawn in sextants, and the person told once why.
   refusal: Refusal | null
+  // While she walks in pictures, how far apart her frames go to Claude and
+  // how long each takes to make (./pace.ts), for /dance and the log; whether
+  // the last tick found her walking.
+  pace: Pace
+  wasWalking: boolean
   // Where the log goes (KAMI_DANCE_LOG); none, it is kept in memory alone.
   logPath?: string
   // The props last handed to ./dancer.tsx, kept while the window and her
@@ -1183,7 +1192,41 @@ function tick($: EngineInterface, k: Kami) {
       sextantTick($, k, now)
     }
   }
+  const isWalkingNow = here !== null && k.isOn && isWalking(k.walk, now)
+  if (k.wasWalking && !isWalkingNow) {
+    walkEnded($, k)
+  }
+  k.wasWalking = isWalkingNow
   runClock($, k)
+}
+
+// A walk is over: its pace to the log, and to the menu where it is open.
+function walkEnded($: EngineInterface, k: Kami) {
+  if (k.pace.last === null) {
+    return
+  }
+  paceStopped(k.pace)
+  const report = paceReport(k.pace)
+  if (report !== null) {
+    note(
+      k,
+      `pace ${report.perSecond}/s, gap p99 ${report.gapP99} ms, make p50 ${report.makeP50} p99 ${report.makeP99} ms`,
+    )
+  }
+  void $.ui.panes().then(
+    panes => {
+      if (panes.some(pane => pane.id === SETTINGS_PANE)) {
+        $.ui.invalidate('ui.render')
+      }
+    },
+    () => undefined,
+  )
+}
+
+// Milliseconds, as finely as the runtime tells them.
+const HI_RES = (globalThis as { performance?: { now(): number } }).performance
+function msNow(): number {
+  return HI_RES === undefined ? Date.now() : HI_RES.now()
 }
 
 // In block characters: a step into another column moves her box, on a
@@ -1314,12 +1357,17 @@ function pictureTick($: EngineInterface, k: Kami, here: Host, now: number) {
   if (!isWalking(k.walk, now) && k.sent?.drawing === drawing && k.sent.x === x) {
     return
   }
+  const t0 = msNow()
   for (const strip of c.strips) {
     const source = { png: stripPng(k, c, strip, drawing, x) }
     void $.ui.blit({ requestId: here.id, key: strip.key, source, columns: c.columns, rows: strip.rows }).then(
       answer => blitAnswered($, k, answer),
       (err: unknown) => blitAnswered($, k, { deny: String(err) }),
     )
+  }
+  if (isWalking(k.walk, now)) {
+    const t1 = msNow()
+    paced(k.pace, t1, t1 - t0)
   }
 }
 
@@ -1583,6 +1631,8 @@ export const register: Register = (on, options) => {
     program: undefined,
     isDrawn: false,
     refusal: null,
+    pace: newPace(),
+    wasWalking: false,
     spriteLoads: new Map(),
     longest: new Map(),
     handed: null,
@@ -1754,10 +1804,25 @@ export const register: Register = (on, options) => {
       k.refusal !== null && now.pictures !== 'off'
         ? `Claude không vẽ ảnh ở đây: cô được vẽ bằng ký tự khối (sextant). ${pictureFix(k)}`
         : isPicture
-          ? 'Terminal này vẽ ảnh thật, nên cô là ảnh thật.'
+          ? k.isDrawn
+            ? 'Terminal này vẽ ảnh thật, nên cô là ảnh thật. Kiểm tra: Claude đã nhận ảnh của cô.'
+            : 'Terminal này vẽ ảnh thật, nên cô là ảnh thật. Kiểm tra: đang hỏi Claude có gửi ảnh cho nó không…'
           : canPicture
             ? 'Ảnh thật tắt: cô được vẽ bằng ký tự khối (sextant).'
             : 'Terminal này không vẽ ảnh thật: cô được vẽ bằng ký tự khối (sextant).'
+    const report = paceReport(k.pace)
+    const smoothness = !isPicture || k.refusal !== null
+      ? null
+      : report !== null
+        ? `Độ mượt khi đi (${report.frames} khung gần nhất): ${report.perSecond} khung/giây gửi Claude, ` +
+          `Claude vẽ tối đa ~60; khung cách nhau chậm nhất 1%: ${report.gapP99} ms ` +
+          (report.gapP99 <= SMOOTH_GAP_MS
+            ? '(mượt: khung hình nào Claude vẽ cũng có ảnh mới)'
+            : '(máy bận: vài khung hình Claude vẽ lại ảnh cũ)') +
+          `; dựng một khung ${report.makeP50} ms, chậm nhất 1% ${report.makeP99} ms.`
+        : now.walk === 'off'
+          ? 'Độ mượt: đi tắt, cô nhảy tại chỗ nên không đo.'
+          : 'Độ mượt: đo khi cô đi; đợi cô đi một lượt trong chat, bảng tự cập nhật.'
     const tall = Number(now.size) || 4
     let preview: RenderNode | null = null
     if (isPicture) {
@@ -1811,6 +1876,7 @@ export const register: Register = (on, options) => {
         {help}
         <Box flexDirection="column" marginTop={1}>
           <Text dimColor>{drawnAs}</Text>
+          {smoothness !== null && <Text dimColor>{smoothness}</Text>}
           <Text dimColor>
             Theme auto: Claude không cho mod biết nền terminal sáng hay tối; chọn đúng để màu quanh cô trong diff
             khớp.

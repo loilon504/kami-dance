@@ -1,0 +1,73 @@
+# The mod's tests, and a recorded Claude session that shows her picture
+# reaching the terminal (tools/smoke.py), on Linux and macOS.
+name: ci
+
+on:
+  push:
+    branches: [main, image-smooth]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mod:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env:
+      CLAUDE_VERSION: 2.1.332
+      # Only a session is shown: nothing is asked of the model, any key does.
+      ANTHROPIC_API_KEY: sk-ant-ci-not-a-real-key-0000000000
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Claude Code ${{ env.CLAUDE_VERSION }}
+        run: |
+          curl -fsSL https://claude.ai/install.sh | bash -s "$CLAUDE_VERSION"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Claude version
+        run: claude --version
+
+      - name: Validate the mod
+        run: claude plugin validate .
+
+      - name: Mod tests
+        run: claude plugin test .
+
+      - name: "Recorded session: kitty, height 7"
+        run: python3 -I tools/smoke.py --fresh-home --size 7 --seconds 45 --out smoke/kitty-7
+
+      - name: "Recorded session: kitty, height 15"
+        run: python3 -I tools/smoke.py --fresh-home --size 15 --seconds 45 --out smoke/kitty-15
+
+      - name: "Recorded session: herdr, pictures on by the settings env alone"
+        run: python3 -I tools/smoke.py --fresh-home --terminal herdr --size 7 --seconds 45 --out smoke/herdr
+
+      - name: "Recorded session: herdr with nothing set falls back to block characters"
+        run: python3 -I tools/smoke.py --fresh-home --terminal herdr-bare --size 7 --seconds 25 --out smoke/herdr-bare
+
+      - name: Results
+        if: always()
+        run: |
+          for f in smoke/*/result.json; do
+            [ -f "$f" ] || continue
+            python3 -I -c 'import json,sys; r=json.load(open(sys.argv[1])); w=r.get("walking",{}); print(sys.argv[1], "pass" if r["pass"] else "FAIL", "fps", w.get("fps"), "gaps", w.get("gap_ms"), "cores", r.get("cpu_cores"), r["checks"])' "$f" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-${{ matrix.os }}
+          path: smoke/
+          retention-days: 14

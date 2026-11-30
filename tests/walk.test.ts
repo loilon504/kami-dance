@@ -1,4 +1,5 @@
 import { expect, test } from 'claude-code/testing'
+import { newPace, paced, paceReport, paceStopped } from '../hooks/pace'
 import { isWalking, pictureSpeed, walkAt, walkMs } from '../hooks/walk'
 
 // Her picture is 168 pixels across round(height * 1.75) columns, as the mod
@@ -41,4 +42,28 @@ test('a walk eases in and out, and is over on time', () => {
 test('her top speed is a pixel a frame, and five columns a second at most', () => {
   expect(pictureSpeed(24, CAP)).toBe(2.5)
   expect(pictureSpeed(6, CAP)).toBe(5)
+})
+
+test('the pace of her frames: their rate, the slowest 1% apart, a walk end no gap', () => {
+  const pace = newPace()
+  expect(paceReport(pace)).toBeNull()
+  // A walk of 200 frames 9 ms apart but four 30 ms late, each made in 1 ms
+  // (5 ms four times); a rest; another walk of 100.
+  let t = 1000
+  for (let i = 0; i < 200; i++) {
+    t += i % 40 === 39 && i < 160 ? 30 : 9
+    paced(pace, t, i % 30 === 29 && i < 120 ? 5 : 1)
+  }
+  paceStopped(pace)
+  t += 3000
+  for (let i = 0; i < 100; i++) {
+    t += 9
+    paced(pace, t, 1)
+  }
+  const report = paceReport(pace)
+  expect(report?.frames).toBe(298)
+  expect(report?.gapP99).toBe(30)
+  expect(report?.makeP50).toBe(1)
+  expect(report?.makeP99).toBe(5)
+  expect(report?.perSecond).toBe(Math.round((1000 * 298) / (294 * 9 + 4 * 30)))
 })

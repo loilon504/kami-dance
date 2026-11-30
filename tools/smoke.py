@@ -5,13 +5,15 @@ mod (--plugin-dir) in a pty that says it is kitty, records every byte for --seco
 the walks the mod logged (tools/meter.py). Passes when, while she walks, frames come at --min-fps or more and the
 slowest 1% are under --max-p99 ms apart.
 
-usage: python3 -I tools/smoke.py [--size 7] [--seconds 30] [--out DIR] [--fresh-home] [--terminal kitty|herdr|plain]
+usage: python3 -I tools/smoke.py [--size 7] [--seconds 30] [--out DIR] [--fresh-home]
+                                 [--terminal kitty|herdr|herdr-bare|plain]
                                  [--min-fps 58] [--max-p99 25] [--claude PATH]
   --fresh-home  a new HOME seeded to skip onboarding and the trust dialog, as on CI; needs ANTHROPIC_API_KEY set
                 (any value: the session is only shown, nothing is asked of the model)
   --terminal    kitty (default): pictures forced on; herdr: herdr's env, pictures turned on by the settings env alone
-                (CLAUDE_CODE_FORCE_TERMINAL_IMAGES in --settings, no variable in the environment); plain: none,
-                she must fall back to block characters
+                (CLAUDE_CODE_FORCE_TERMINAL_IMAGES in --settings, no variable in the environment); herdr-bare:
+                herdr's env and nothing else, Claude refuses pictures and she must fall back to block characters;
+                plain: none, block characters from the start
 Writes <out>/smoke.bin (+ .meta.json), <out>/kami.log, <out>/result.json. Exit 0 on a pass.
 """
 import json
@@ -113,9 +115,10 @@ def main() -> int:
     }
     if terminal == "kitty":
         env.update(TERM="xterm-kitty", KITTY_WINDOW_ID="1", TERM_PROGRAM="kitty", CLAUDE_CODE_FORCE_TERMINAL_IMAGES="1")
-    elif terminal == "herdr":
+    elif terminal in ("herdr", "herdr-bare"):
         env.update(TERM="xterm-256color", TERM_PROGRAM="herdr", TERM_PROGRAM_VERSION="0.9.5")
-        settings["env"] = {"CLAUDE_CODE_FORCE_TERMINAL_IMAGES": "1"}
+        if terminal == "herdr":
+            settings["env"] = {"CLAUDE_CODE_FORCE_TERMINAL_IMAGES": "1"}
     else:
         env.update(TERM="xterm-256color")
     log = out / "kami.log"
@@ -135,6 +138,13 @@ def main() -> int:
     checks = {}
     if terminal == "plain":
         checks["block characters"] = "pictures: false" in text and "sprite sextant-" in text
+    elif terminal == "herdr-bare":
+        checks["pictures refused"] = result["refused"]
+        checks["block characters"] = "sprite sextant-" in text
+        # Whether the fix (the mod's $.ui.log line) reached the screen, its words between the escapes.
+        screen = re.sub(rb"\x1b(\[[0-9;?<>=]*[ -/]*[@-~]|\][^\x07\x1b]*(\x07|\x1b\\)|_[^\x1b]*\x1b\\|.)", b"",
+                        meter.bytes_of(record))
+        result["fix_on_screen"] = b"CLAUDE_CODE_FORCE_TERMINAL_IMAGES" in screen
     else:
         checks["pictures drawn"] = result["pictures"] and result["all"]["frames"] > 0
         checks["walked"] = walking.get("windows", 0) >= 1 and walking.get("seconds", 0) >= 1.0
