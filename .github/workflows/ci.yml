@@ -11,6 +11,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   mod:
     name: ${{ matrix.os }}
@@ -65,9 +69,20 @@ jobs:
             python3 -I -c 'import json,sys; r=json.load(open(sys.argv[1])); w=r.get("walking",{}); print(sys.argv[1], "pass" if r["pass"] else "FAIL", "fps", w.get("fps"), "gaps", w.get("gap_ms"), "cores", r.get("cpu_cores"), r["checks"])' "$f" | tee -a "$GITHUB_STEP_SUMMARY"
           done
 
+      # Results and the mod's logs always; the byte records (~90 MB each) only when something failed.
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: smoke-${{ matrix.os }}
-          path: smoke/
+          path: |
+            smoke/*/result.json
+            smoke/*/kami.log
+            smoke/*/smoke.bin.meta.json
           retention-days: 14
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: smoke-records-${{ matrix.os }}
+          path: smoke/*/smoke.bin
+          retention-days: 7
