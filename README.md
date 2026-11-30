@@ -17,7 +17,8 @@ theo chữ.
 > ```
 >
 > (File đã có mục `"env"` thì thêm dòng `"CLAUDE_CODE_FORCE_TERMINAL_IMAGES": "1"` vào đó.) Rồi mở lại Claude.
-> Chưa bật thì cô vẫn nhảy, vẽ bằng ký tự khối, và mod viết trong chat đúng dòng cần thêm.
+> Chưa bật thì cô vẫn nhảy, vẽ bằng ký tự khối, và mod viết trong chat đúng dòng cần thêm. Đã báo lỗi cho Claude Code:
+> [anthropics/claude-code#112311](https://github.com/anthropics/claude-code/issues/112311).
 >
 > For agents: under herdr (`TERM_PROGRAM=herdr`), real pictures need `env.CLAUDE_CODE_FORCE_TERMINAL_IMAGES = "1"`
 > in `~/.claude/settings.json`; an alias or a mod setting the variable at runtime does not work.
@@ -175,4 +176,5 @@ Nhật ký ghi cỡ hình đã nạp, từng tin nhắn và diff có chỗ đứ
   chạy những thứ này trên Ubuntu và macOS 15.
 - Giới hạn còn lại là của Claude: mỗi giây Claude dọn bộ nhớ một lần (8 đến 30 ms trên máy đo), lúc đó không khung
   nào được gửi. Gửi ảnh 1x1 thay cho ảnh của cô cũng trễ y như vậy, nên làm ảnh nhỏ đi không giúp gì.
+- Thử trên máy Mac thật (Ghostty, kitty, iTerm2): [docs/mac-checklist.md](docs/mac-checklist.md).
 - Chạy thử: `claude plugin test .` và `claude plugin validate .`
