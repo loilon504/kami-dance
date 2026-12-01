@@ -53,6 +53,25 @@ export function rowsFile(width: number, height: number, row: number[]): string {
   return toBase64(out)
 }
 
+// A pack of rows files (each base64, as rowsFile makes them), base64:
+// "KDP1", their count, each one's length, then each.
+export function packFile(pictures: string[]): string {
+  const files = pictures.map(fromBase64)
+  const head = 6 + 4 * files.length
+  const out = new Uint8Array(head + files.reduce((sum, file) => sum + file.length, 0))
+  const view = new DataView(out.buffer)
+  out.set([75, 68, 80, 49])
+  view.setUint16(4, files.length, true)
+  let at = head
+  files.forEach((file, i) => {
+    view.setUint32(6 + 4 * i, file.length, true)
+    out.set(file, at)
+    at += file.length
+  })
+
+  return toBase64(out)
+}
+
 // Bytes out of inflate, grown as they come.
 class Grow {
   buf = new Uint8Array(1 << 16)

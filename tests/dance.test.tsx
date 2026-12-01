@@ -1,6 +1,6 @@
 import type { ConfigRow, On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
-import { type Picture, readPng, rowsFile } from './png'
+import { type Picture, packFile, readPng, rowsFile } from './png'
 
 // Two-frame sprites, 7 columns by 4 rows, in the shape an assets/sprites file
 // holds: a cell is '.' (empty) or glyph + fg letter + bg letter.
@@ -166,23 +166,29 @@ test('the main screen draws as the engine does', async $ => {
   await ui.unmount()
 })
 
-// Her drawings and stands as rows files (assets/rows): drawing n a column of
-// opaque pixels at her left edge, its red n % 256; her stand a green one.
+// Her drawings and stands as rows files (assets/rows/<scale>x), the drawings
+// in packs of 10: drawing n a column of opaque pixels at her left edge, its
+// red n % 256; her stand a green one. Each path read is kept in `reads`.
+const DRAWINGS = 2090
 const PICTURE_FILES = new Map<string, { base64: string }>()
+const reads: string[] = []
 function pictureFile(path: string): { base64: string } | undefined {
-  const drawing = /\/assets\/rows\/f(\d{4})\.bin$/.exec(path)
-  const stand = /\/assets\/rows\/stand-(\d+)\.bin$/.exec(path)
-  if (drawing === null && stand === null) {
+  const pack = /\/assets\/rows\/(\d)x\/p(\d{4})\.bin$/.exec(path)
+  const stand = /\/assets\/rows\/(\d)x\/stand-(\d+)\.bin$/.exec(path)
+  if (pack === null && stand === null) {
     return undefined
   }
+  reads.push(path)
   let file = PICTURE_FILES.get(path)
   if (file === undefined) {
-    const n = Number(drawing?.[1] ?? 0)
-    file = {
-      base64:
-        stand === null
-          ? rowsFile(170, 192, marked([n % 256, 0, 0, 255]))
-          : rowsFile(170, Math.round(192 / Number(stand[1])), marked([0, 255, 0, 255])),
+    const scale = Number((pack ?? stand)?.[1] ?? 1)
+    const width = 168 * scale + 2
+    if (stand !== null) {
+      file = { base64: rowsFile(width, Math.round((192 * scale) / Number(stand[2])), marked(width, [0, 255, 0, 255])) }
+    } else {
+      const first = Number(pack?.[2] ?? 0) * 10
+      const drawings = Array.from({ length: Math.min(10, DRAWINGS - first) }, (_, i) => first + i)
+      file = { base64: packFile(drawings.map(n => rowsFile(width, 192 * scale, marked(width, [n % 256, 0, 0, 255])))) }
     }
     PICTURE_FILES.set(path, file)
   }
@@ -190,9 +196,9 @@ function pictureFile(path: string): { base64: string } | undefined {
   return file
 }
 
-// A row 170 pixels wide, clear but for `pixel` in its second column.
-function marked(pixel: number[]): number[] {
-  return Array.from({ length: 170 * 4 }, (_, i) => (i >= 4 && i < 8 ? (pixel[i - 4] ?? 0) : 0))
+// A row `width` pixels wide, clear but for `pixel` in its second column.
+function marked(width: number, pixel: number[]): number[] {
+  return Array.from({ length: width * 4 }, (_, i) => (i >= 4 && i < 8 ? (pixel[i - 4] ?? 0) : 0))
 }
 
 function kitty(_: unknown, e: { name: string }) {
@@ -250,8 +256,35 @@ test('in kitty she is a real picture as wide as her walk, made from her rows', a
   await ui.unmount()
 })
 
+// From height 9 on her pictures are twice the pixels (assets/rows/2x), below
+// it 168 x 192 (1x); her stand comes from the same size.
+for (const [size, scale] of [
+  ['8', 1],
+  ['9', 2],
+] as const) {
+  test(`at height ${size} in kitty her pictures are ${scale}x`, { options: { size } }, async ($, on) => {
+    on('env.get', kitty)
+    withPictures(on)
+    const props = { text: SHORT, isFirstOfReply: true }
+    const ui = await $.ui.mount({
+      plugin: 'kami-dance',
+      surface: 'terminal',
+      component: 'AssistantMessage',
+      requestId: `msg-scale-${size}`,
+      viewport: VIEW,
+      props,
+    })
+    await ui.redraw({ ...props, onScreen: { first: 0, last: SHORT_ROWS - 1, of: SHORT_ROWS } })
+    const picture = readPng(((await ui.find({ key: 'dancer' })) as unknown as ImageNode).props.source.png)
+    expect(picture.width - herX(picture)).toBe(168 * scale + 2)
+    expect(picture.height).toBe(192 * scale + Math.round((192 * scale) / Number(size)))
+    expect(picture.pixel(herX(picture) + 1, 192 * scale)).toEqual([0, 255, 0, 255])
+    await ui.unmount()
+  })
+}
+
 test(
-  'the pulse beside her picture is told to post every frame from just before she walks, and slowly while she rests',
+  'she reads her drawings a sixth of a second at a time, only those she dances next',
   { options: { size: '7' }, timeoutMs: 30000 },
   async ($, on) => {
     const clock = mock.clock(on)
@@ -263,30 +296,20 @@ test(
       plugin: 'kami-dance',
       surface: 'terminal',
       component: 'AssistantMessage',
-      requestId: 'msg-pulse',
+      requestId: 'msg-packs',
       viewport: VIEW,
       props,
     })
+    reads.length = 0
     await ui.redraw({ ...props, onScreen: { first: 0, last: SHORT_ROWS - 1, of: SHORT_ROWS } })
-    // What the pulse drew: an empty Box keyed by how often it posts.
-    const isFast = async () => ((await ui.drawn({ in: 'pulse' })) as unknown as { props: { key?: string } }).props.key === 'fast'
-    // Until fast or slow changes, post a frame each 100 ms; how long it took.
-    const until = async (fast: boolean) => {
-      let ms = 0
-      while ((await isFast()) !== fast && ms < 15000) {
-        await clock.advance(100)
-        ms += 100
-        await ui.post(ms, { in: 'pulse' })
-      }
-      expect(await isFast()).toBe(fast)
-
-      return ms
+    for (let s = 0; s < 5; s++) {
+      await clock.advance(1000)
     }
-    expect(await isFast()).toBe(false)
-    // She dances 2 s at least before her first walk: fast 300 ms before it.
-    expect(await until(true)).toBeGreaterThanOrEqual(1600)
-    // The walk and its rest after: slow again.
-    await until(false)
+    // Five seconds on: six a second (the first three read as she was
+    // mounted), not all 209 at once.
+    const packs = new Set(reads.filter(path => /\/1x\/p\d{4}\.bin$/.test(path)))
+    expect(packs.size).toBeGreaterThanOrEqual(27)
+    expect(packs.size).toBeLessThanOrEqual(34)
     await ui.unmount()
   },
 )
@@ -339,13 +362,13 @@ test(
     })
     const moved = frames.findIndex(f => f.x !== right)
     expect(moved).toBeGreaterThan(0)
-    // Dancing in place first: a frame as her drawing changes, twelve a second
+    // Dancing in place first: a frame as her drawing changes, sixty a second
     // (up to half a second before she moves: her eased start sends a frame a
     // tick while still on her first pixel).
     const resting = frames.filter(f => f.at < (frames[moved]?.at ?? 0) - 500)
     const restSeconds = ((resting.at(-1)?.at ?? 0) - (resting[0]?.at ?? 0)) / 1000
-    expect(resting.length / restSeconds).toBeGreaterThan(10)
-    expect(resting.length / restSeconds).toBeLessThan(14)
+    expect(resting.length / restSeconds).toBeGreaterThan(55)
+    expect(resting.length / restSeconds).toBeLessThan(65)
     expect(new Set(resting.map(f => f.drawing)).size).toBeGreaterThan(resting.length - 2)
     // Then walking: a frame every tick, more than 60 a second, never more
     // than a pixel on from the last.
@@ -911,9 +934,9 @@ test(
       await clock.advance(1000)
     }
     expect(new Set(xs)).toEqual(new Set([right]))
-    // Twelve drawings a second, a frame each.
-    expect(xs.length).toBeGreaterThan(130)
-    expect(xs.length).toBeLessThan(160)
+    // Sixty drawings a second, a frame each.
+    expect(xs.length).toBeGreaterThan(680)
+    expect(xs.length).toBeLessThan(740)
     await ui.unmount()
   },
 )
