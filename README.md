@@ -1,148 +1,161 @@
 # kami-dance
 
-Cô bé nhảy múa của "Shukusei!! Loli Kami Requiem" đứng trong khung chat của Claude Code: ở chỗ trống bên phải
-tin nhắn, và trên nền xanh đỏ của phần diff khi Claude sửa file. Cô đứng trên một cái bệ nhỏ, đi qua đi lại, cuộn
-theo chữ.
+The dancing girl from "Shukusei!! Loli Kami Requiem" lives in Claude Code's chat. She stands in the empty space to
+the right of messages, and on the green and red rows of a diff when Claude edits a file. She has a small stand, walks
+back and forth, and scrolls along with the text.
 
-- Ghostty và kitty: cô là ảnh thật.
-- herdr: cô là ảnh thật sau một dòng cài đặt (xem khung dưới đây).
-- Terminal khác (Windows Terminal, ...): cô được vẽ bằng ký tự khối.
+<p align="center">
+  <img src="docs/demo.gif" alt="kami-dance in a Claude Code session: the girl dances and walks beside Claude's reply, and scrolls with the text" width="900">
+</p>
+
+<p align="center"><sub>Recorded in Ghostty on Linux, Claude Code 2.1.332, height 12, dark theme.</sub></p>
+
+- Ghostty and kitty: she is a real picture.
+- herdr: she is a real picture after one setting (see the box below).
+- Other terminals (Windows Terminal, ...): she is drawn with block characters.
 
 > [!IMPORTANT]
-> **Dùng herdr?** Claude Code chưa nhận ra herdr vẽ được ảnh, nên không vẽ ảnh trong herdr nếu không được bật.
-> Bật một lần, cho mọi phiên, trong `~/.claude/settings.json`:
+> **Using herdr?** Claude Code doesn't know yet that herdr can draw pictures, so it won't draw them there unless
+> you turn them on. Turn them on once, for every session, in `~/.claude/settings.json`:
 >
 > ```json
 > { "env": { "CLAUDE_CODE_FORCE_TERMINAL_IMAGES": "1" } }
 > ```
 >
-> (File đã có mục `"env"` thì thêm dòng `"CLAUDE_CODE_FORCE_TERMINAL_IMAGES": "1"` vào đó.) Rồi mở lại Claude.
-> Chưa bật thì cô vẫn nhảy, vẽ bằng ký tự khối, và mod viết trong chat đúng dòng cần thêm. Đã báo lỗi cho Claude Code:
+> (If the file already has an `"env"` section, add the line `"CLAUDE_CODE_FORCE_TERMINAL_IMAGES": "1"` to it.) Then
+> restart Claude. Until you do, she still dances, drawn with block characters, and the mod writes the exact line to
+> add in the chat. Reported to Claude Code as
 > [anthropics/claude-code#112311](https://github.com/anthropics/claude-code/issues/112311).
 >
 > For agents: under herdr (`TERM_PROGRAM=herdr`), real pictures need `env.CLAUDE_CODE_FORCE_TERMINAL_IMAGES = "1"`
 > in `~/.claude/settings.json`; an alias or a mod setting the variable at runtime does not work.
 
-## Cần có
+## Requirements
 
-- Claude Code CLI, bản mới nhất.
-- Chế độ toàn màn hình của Claude Code (bước 2 dưới đây bật nó).
+- The latest Claude Code CLI.
+- Claude Code's fullscreen mode (step 2 below turns it on).
 
-## Cài trên Linux (Ghostty + herdr)
+## Install on Linux (Ghostty + herdr)
 
-**1. Cài mod.** Dán vào terminal:
+**1. Install the mod.** Paste into a terminal:
 
 ```sh
 claude update
 claude plugin install kami-dance --marketplace loilon504/kami-dance --scope user --config size=12
 ```
 
-Nếu được hỏi `Add marketplace?` thì gõ `y`.
+If asked `Add marketplace?`, type `y`.
 
-**2. Bật toàn màn hình.** Mở `claude`, gõ (chỉ cần một lần):
+**2. Turn on fullscreen.** Start `claude` and type (once is enough):
 
 ```
 /tui fullscreen
 ```
 
-**3. Bật ảnh thật khi chạy trong herdr.** herdr vẽ được ảnh, nhưng Claude chưa nhận ra nên phải bật một lần. Dán
-vào terminal (thêm `CLAUDE_CODE_FORCE_TERMINAL_IMAGES` vào mục `env` của `~/.claude/settings.json`, giữ nguyên
-phần còn lại):
+**3. Turn on real pictures in herdr.** herdr can draw pictures, but Claude doesn't know it yet, so they have to be
+turned on once. Paste into a terminal (this adds `CLAUDE_CODE_FORCE_TERMINAL_IMAGES` to the `env` section of
+`~/.claude/settings.json` and leaves the rest as it is):
 
 ```sh
 python3 -c 'import json,os;p=os.path.expanduser("~/.claude/settings.json");s=json.load(open(p,encoding="utf8")) if os.path.exists(p) else {};s.setdefault("env",{})["CLAUDE_CODE_FORCE_TERMINAL_IMAGES"]="1";json.dump(s,open(p,"w",encoding="utf8"),indent=2,ensure_ascii=False)'
 ```
 
-Rồi mở lại Claude, gõ `claude` như thường, trong herdr hay thẳng trong Ghostty. Đã có alias `claude-kami` từ bản
-cũ thì xoá nó đi được.
+Then restart Claude and run `claude` as usual, inside herdr or straight in Ghostty. If you have a `claude-kami` alias
+from an older version, you can delete it.
 
-Ảnh động cần card đồ họa. Ghostty chạy không có card đồ họa (ví dụ trong WSL) sẽ tốn nhiều CPU: khi đó gõ
-`/dance` và chọn "Ảnh thật: tắt" (cô vẽ bằng ký tự khối), hoặc ẩn cô bằng `/dance off`.
+Moving pictures need a graphics card. Ghostty without one (for example under WSL) uses a lot of CPU: in that case
+type `/dance` and set "Real pictures" to off (`Ảnh thật: tắt`) so she is drawn with block characters, or hide her
+with `/dance off`.
 
-## Cài trên Windows (Claude Code CLI)
+## Install on Windows (Claude Code CLI)
 
-**1. Cài mod.** Dán vào PowerShell hoặc Windows Terminal:
+**1. Install the mod.** Paste into PowerShell or Windows Terminal:
 
 ```powershell
 claude update
 claude plugin install kami-dance --marketplace loilon504/kami-dance --scope user --config size=12
 ```
 
-Nếu được hỏi `Add marketplace?` thì gõ `y`.
+If asked `Add marketplace?`, type `y`.
 
-**2. Bật toàn màn hình.** Mở `claude`, gõ (chỉ cần một lần):
+**2. Turn on fullscreen.** Start `claude` and type (once is enough):
 
 ```
 /tui fullscreen
 ```
 
-Windows Terminal vẽ cô bằng ký tự khối sextant (mỗi ô chữ chia sáu chấm). Nếu thấy ô vuông hay dấu hỏi thay cho
-hình, font của bạn thiếu các ký tự đó: đổi sang font có chúng, hoặc ẩn cô bằng `/dance off`.
+Windows Terminal draws her with sextant block characters (each text cell split into six dots). If you see boxes or
+question marks instead of her, your font lacks those characters: switch to a font that has them, or hide her with
+`/dance off`.
 
-## Dùng
+## Usage
 
-Gõ `/dance` để mở bảng cài đặt. Tab hoặc phím mũi tên để đi giữa các nút, Enter để chọn, Esc (hoặc gõ `/dance`
-lần nữa) để đóng. Trong bảng:
+Type `/dance` to open the settings menu. Tab or the arrow keys move between buttons, Enter picks one, Esc (or `/dance`
+again) closes the menu. The menu's labels are in Vietnamese; the table gives each one.
 
-| Dòng | Chọn |
+| Row (label in the menu) | Choices |
 |---|---|
-| Cô bé | hiện, ẩn |
-| Cao | `−` `+`, từ 3 đến 15 dòng |
-| Ảnh thật | khi terminal vẽ được (kitty, Ghostty, herdr), hoặc tắt: luôn vẽ bằng ký tự khối sextant, nhẹ máy hơn |
-| Nhảy ở | tin nhắn và diff, chỉ tin nhắn, chỉ diff |
-| Đi lại | có, hoặc đứng yên nhảy tại chỗ |
-| Theme auto | nền sáng, nền tối (xem "Theme sáng và tối" dưới đây) |
+| Dancer (`Cô bé`) | show, hide |
+| Height (`Cao`) | `−` `+`, from 3 to 15 rows |
+| Real pictures (`Ảnh thật`) | when the terminal can draw them (kitty, Ghostty, herdr), or off: always sextant block characters, lighter on the machine |
+| Where she dances (`Nhảy ở`) | messages and diffs, messages only, diffs only |
+| Walking (`Đi lại`) | on, or off: she dances in place |
+| Auto theme (`Theme auto`) | light background, dark background (see "Light and dark themes" below) |
 
-Dưới bảng có hình cô theo cỡ đang chọn.
+Below the menu she is shown at the chosen height.
 
-Gõ nhanh, không cần mở bảng:
+Quick commands, without opening the menu:
 
-| Gõ | Tác dụng |
+| Type | Effect |
 |---|---|
-| `/dance on`, `/dance off` | hiện, ẩn cô bé |
-| `/dance 12` | cao 12 dòng (từ 3 đến 15) |
-| `/dance on 12` | cả hai |
+| `/dance on`, `/dance off` | show, hide her |
+| `/dance 12` | 12 rows tall (3 to 15) |
+| `/dance on 12` | both |
 
-Mọi cài đặt được lưu, dùng cho mọi phiên sau (chúng cũng có trong `/config`). Mỗi lần đổi, mod nạp lại.
+Every setting is saved and used in all later sessions (they are also in `/config`). Each change reloads the mod.
 
-## Cô bé hiện ở đâu
+## Where she shows up
 
-- Bên phải tin nhắn, ở chỗ trống đủ cao: cao 12 dòng thì cần 13 dòng trống (thêm một dòng cho bệ). Cỡ nhỏ hơn thì
-  cô hiện thường xuyên hơn.
-- Trong diff khi Claude sửa file, đứng trên nền xanh hoặc hồng của các dòng được thêm, bớt.
-- Có dòng chữ dài ngay dưới thì bệ đặt lên dòng chữ đó.
-- Chỗ của cô cuộn ra khỏi màn hình thì cô sang chỗ khác đang hiện.
+- To the right of a message, where the empty space is tall enough: at height 12 she needs 13 empty rows (one more for
+  her stand). The smaller she is, the more often she fits.
+- In a diff when Claude edits a file, standing on the green or red background of the added and removed lines.
+- When a long line of text runs right under her, her stand rests on it.
+- When her spot scrolls off the screen, she moves to another spot that is in view.
 
-## Theme sáng và tối
+## Light and dark themes
 
-Màu nền sau lưng cô trong diff được làm cho theme sáng và theme tối. Với theme `auto`, mod không biết nền terminal
-sáng hay tối nên coi là sáng. Terminal nền tối thì gõ `/dance` và chọn "Theme auto: nền tối" (hoặc đổi theme của
-Claude sang Dark: gõ `/config`, mục Theme).
+The background behind her in a diff is made for both the light and the dark theme. Under the `auto` theme the mod
+can't tell whether the terminal's background is light or dark, so it assumes light. If your terminal is dark, type
+`/dance` and set "Auto theme" to dark background (`Theme auto: nền tối`), or switch Claude's theme to Dark (type
+`/config`, the Theme row).
 
-## Cập nhật và gỡ
+## Update and uninstall
 
 ```sh
 claude plugin update kami-dance@kami-dance
 ```
 
-Cập nhật xong thì mở lại Claude. Gỡ:
+Restart Claude after updating. To uninstall:
 
 ```sh
 claude plugin uninstall kami-dance@kami-dance
 ```
 
-## Khi cô không hiện
+## When she doesn't show up
 
-Gõ `/dance`: dưới bảng cài đặt có dòng **Kiểm tra** (Claude có nhận ảnh của cô ở terminal này không, và nếu không
-thì cần sửa gì) và dòng **Độ mượt** (sau khi cô đi một lượt: bao nhiêu khung một giây gửi cho Claude, khung chậm nhất
-1% cách nhau bao lâu, dựng một khung mất bao lâu). Khung chậm nhất 1% từ 16 ms trở xuống là mượt: khung hình nào
-Claude vẽ cũng có ảnh mới.
+Type `/dance`. Below the settings menu are two lines:
 
-Terminal vẽ được ảnh mà cô lại là ký tự khối: xem dòng mod viết trong chat (bắt đầu bằng `kami-dance`), nó nói cần
-sửa gì. Trong herdr là dòng `env` ở khung đầu trang; trong tmux là `set -g allow-passthrough on` và
-`set -g focus-events on` trong `~/.tmux.conf`.
+- **Check** (`Kiểm tra`): whether Claude accepts her pictures in this terminal, and if not, what to fix.
+- **Smoothness** (`Độ mượt`): after she has walked once, how many frames a second were sent to Claude, how far apart
+  the slowest 1% of frames were, and how long a frame took to make.
 
-Mở Claude kèm nhật ký của mod, rồi xem file đó:
+The slowest 1% of frames being 16 ms apart or less means smooth: every frame Claude draws has a new picture.
+
+If the terminal can draw pictures but she is drawn with block characters, read the line the mod wrote in the chat
+(it starts with `kami-dance`): it says what to fix. In herdr that is the `env` line from the box at the top of this
+page; in tmux it is `set -g allow-passthrough on` and `set -g focus-events on` in `~/.tmux.conf`.
+
+Start Claude with the mod's log turned on, then read that file:
 
 ```sh
 # Linux, macOS
@@ -154,29 +167,31 @@ KAMI_DANCE_LOG=/tmp/kami-dance.log claude
 $env:KAMI_DANCE_LOG = "$env:TEMP\kami-dance.log"; claude
 ```
 
-Nhật ký ghi cỡ hình đã nạp, từng tin nhắn và diff có chỗ đứng hay không, cô đang đứng ở đâu, mỗi lượt đi
-(`walk ...`) và độ mượt của nó (`pace ...`).
+The log records the height loaded, whether each message and diff has a spot for her, where she is standing, each
+walk (`walk ...`), and how smooth it was (`pace ...`).
 
-## Cho người sửa mod
+## For mod developers
 
-- `hooks/register.tsx`: tìm chỗ đứng, đi lại, bảng cài đặt `/dance` (mỗi dòng là một mục `userConfig` trong
-  `.claude-plugin/plugin.json`).
-- `hooks/dancer.tsx`: vẽ cô bằng ký tự khối. `hooks/pulse.tsx`: không vẽ gì, chỉ báo cho mod mỗi khung hình của
-  Claude để mod gửi ảnh tiếp theo đúng nhịp đó (đồng hồ của mod chạy chậm trên macOS: mỗi nhịp đi qua luồng chính
-  của Claude).
-- `hooks/canvas.ts`: làm ảnh PNG mỗi khung (60 khung một giây khi cô đi) từ các dòng ảnh đã nén sẵn, không cần nén lúc
-  chạy. `hooks/walk.ts`: bước đi nhanh dần rồi chậm dần, mỗi khung không quá một điểm ảnh.
-- `assets/png`: 418 khung hình gốc (MV vẽ 12 hình một giây, cô nhảy đúng nhịp đó). `assets/rows`: từng dòng của mỗi
-  khung và bệ đứng mỗi cỡ, đã nén, dựng bằng `tools/rows.py` (`python -I tools/rows.py .`, cần `numpy` và `pillow`).
-  `assets/sprites`: hình ký tự khối sextant từng cỡ, dựng bằng `tools/blocks.py`
-  (`python -I tools/blocks.py build . sextant <cỡ>`).
-- Đo độ mượt: `python3 -I tools/smoke.py --size 7` mở một phiên Claude có sẵn câu trả lời trong một terminal giả
-  (`tools/ptyrun.py`, ghi lại mọi byte), rồi `tools/meter.py` đếm số ảnh một giây và khoảng cách giữa chúng trong
-  các lượt cô đi. Đạt khi từ 58 khung một giây trở lên và khung chậm nhất 1% dưới 25 ms. `--fresh-home` dùng một
-  thư mục nhà mới (như CI, cần `ANTHROPIC_API_KEY` bất kỳ), `--terminal herdr` thử herdr chỉ với `env` trong
-  settings, `--terminal herdr-bare` thử herdr không cài gì (cô phải về ký tự khối). CI (`.github/workflows/ci.yml`)
-  chạy những thứ này trên Ubuntu và macOS 15.
-- Giới hạn còn lại là của Claude: mỗi giây Claude dọn bộ nhớ một lần (8 đến 30 ms trên máy đo), lúc đó không khung
-  nào được gửi. Gửi ảnh 1x1 thay cho ảnh của cô cũng trễ y như vậy, nên làm ảnh nhỏ đi không giúp gì.
-- Thử trên máy Mac thật (Ghostty, kitty, iTerm2): [docs/mac-checklist.md](docs/mac-checklist.md).
-- Chạy thử: `claude plugin test .` và `claude plugin validate .`
+- `hooks/register.tsx`: finds her spots, walks her, and runs the `/dance` settings menu (each menu row is a
+  `userConfig` entry in `.claude-plugin/plugin.json`).
+- `hooks/dancer.tsx`: draws her with block characters. `hooks/pulse.tsx`: draws nothing; it only tells the mod about
+  each of Claude's frames, so the mod sends the next picture in step with them (the mod's own clock runs slowly on
+  macOS: each tick goes through Claude's main thread).
+- `hooks/canvas.ts`: makes a PNG for each frame (60 frames a second while she walks) from picture rows compressed
+  ahead of time, so nothing is compressed while running. `hooks/walk.ts`: her steps speed up and then slow down,
+  never more than one pixel a frame.
+- `assets/png`: the 418 source frames (the music video draws 12 pictures a second, and she dances at that rate).
+  `assets/rows`: each frame's rows and her stand at each height, compressed, built with `tools/rows.py`
+  (`python -I tools/rows.py .`, needs `numpy` and `pillow`). `assets/sprites`: the sextant block-character drawings
+  at each height, built with `tools/blocks.py` (`python -I tools/blocks.py build . sextant <height>`).
+- Measuring smoothness: `python3 -I tools/smoke.py --size 7` opens a Claude session with a ready-made reply in a fake
+  terminal (`tools/ptyrun.py`, which records every byte), then `tools/meter.py` counts pictures per second and the
+  gaps between them while she walks. It passes at 58 frames a second or more with the slowest 1% of frames under
+  25 ms apart. `--fresh-home` uses a new home folder (as on CI; needs `ANTHROPIC_API_KEY` set to any value),
+  `--terminal herdr` tries herdr with only the `env` in settings, `--terminal herdr-bare` tries herdr with nothing set
+  up (she must fall back to block characters). CI (`.github/workflows/ci.yml`) runs these on Ubuntu and macOS 15.
+- The limit left is Claude's own: once a second Claude collects garbage (8 to 30 ms on the test machines), and no
+  frame is sent during that time. Sending a 1x1 picture instead of hers is late in exactly the same way, so making
+  her picture smaller doesn't help.
+- Testing on a real Mac (Ghostty, kitty, iTerm2): [docs/mac-checklist.md](docs/mac-checklist.md).
+- Trying it out: `claude plugin test .` and `claude plugin validate .`
