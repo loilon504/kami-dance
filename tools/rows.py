@@ -6,29 +6,36 @@ refers to another), between runs of clear pixels it writes itself. A row is filt
 look at nothing above it, so any row can start a picture (a strip over a diff's coloured rows) and she can stand
 at any x: a clear column is added either side of her, so the pixels around her filter to zero.
 
-Each file holds one picture's rows:
+One picture's rows (a stand file holds one):
   "KDR1", width u16, height u16, then per row: filter u8, s1 u16, s2 u16, length u32
   (s1, s2: the row's filtered bytes for adler32, sum and weighted sum mod 65521; length of its deflated bytes),
   then every row's deflated bytes, in order. Little-endian.
+A pack holds a sixth of a second of the dance, PACK pictures in order, so the mod reads six small files a second, each
+under the 4 MiB a mod may read at once:
+  "KDP1", count u16, then count lengths u32, then each picture's rows as above, in order.
 
-usage: python -I rows.py <mod dir> [--measure]
-  writes assets/rows/f0000.bin ... from assets/png, and assets/rows/stand-<height>.bin for heights 3 to 15
+usage: python -I rows.py <png dir> <out dir> [--measure]
+  writes <out dir>/p0000.bin ... from <png dir>/f0000.png ... (PACK a file), and <out dir>/stand-<height>.bin for
+  heights 3 to 15, sized to the frames: 168 x 192 is scale 1, 336 x 384 scale 2
   --measure: print the total size for each filter choice and write nothing
 """
 import struct
 import sys
 import zlib
+from multiprocessing import Pool
 from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-FRAME_W, FRAME_H = 168, 192
-FEET_X = 84  # where her feet stand in the frames (median of feet spans)
+BASE_W, BASE_H = 168, 192  # the frames at scale 1
+FEET_X = 84  # where her feet stand in the frames at scale 1 (median of feet spans)
 PAD = 1  # clear columns added either side
 SS = 8  # supersampling for the stand
 ASPECT = 0.875  # width / height of the frames: 7 cells by 4 rows of 1:2 cells
 ADLER = 65521
+PACK = 10  # pictures a pack: a sixth of a second of the dance at 60 a second
+READ_LIMIT = 4 * 1024 * 1024  # the most `$.fs.read` hands a mod
 
 
 def clean(rgba: np.ndarray) -> np.ndarray:
@@ -72,18 +79,22 @@ def rows_file(rgba: np.ndarray, kinds: tuple[int, ...]) -> bytes:
     return b"".join(head + body)
 
 
-def stand(rows: int) -> np.ndarray:
+def pack_file(pictures: list[bytes]) -> bytes:
+    return b"".join([b"KDP1", struct.pack("<H", len(pictures))] + [struct.pack("<I", len(p)) for p in pictures] + pictures)
+
+
+def stand(rows: int, scale: int) -> np.ndarray:
     """The disc she floats on, one text row tall at this height: a thin pale top, a pink rim, a soft glow."""
-    cols = int(np.floor(rows * 2 * ASPECT + 0.5))
-    row_px = round(FRAME_H / rows)
-    w, h = FRAME_W * SS, row_px * SS
-    cx = FEET_X * SS
-    rx, ry = min(47.0, FRAME_W * 0.3) * SS, 2.6 * SS
-    top_y, thick = 3.0 * SS, 2.2 * SS
+    frame_w, frame_h = BASE_W * scale, BASE_H * scale
+    row_px = round(frame_h / rows)
+    w, h = frame_w * SS, row_px * SS
+    cx = FEET_X * scale * SS
+    rx, ry = min(47.0 * scale, frame_w * 0.3) * SS, 2.6 * scale * SS
+    top_y, thick = 3.0 * scale * SS, 2.2 * scale * SS
 
     glow = Image.new("L", (w, h), 0)
-    ImageDraw.Draw(glow).ellipse((cx - rx * 0.95, top_y, cx + rx * 0.95, top_y + 9 * SS), fill=150)
-    glow = glow.filter(ImageFilter.GaussianBlur(4 * SS))
+    ImageDraw.Draw(glow).ellipse((cx - rx * 0.95, top_y, cx + rx * 0.95, top_y + 9 * scale * SS), fill=150)
+    glow = glow.filter(ImageFilter.GaussianBlur(4 * scale * SS))
     side = Image.new("L", (w, h), 0)
     d = ImageDraw.Draw(side)
     d.ellipse((cx - rx, top_y - ry + thick, cx + rx, top_y + ry + thick), fill=255)
@@ -91,7 +102,7 @@ def stand(rows: int) -> np.ndarray:
     face = Image.new("L", (w, h), 0)
     ImageDraw.Draw(face).ellipse((cx - rx, top_y - ry, cx + rx, top_y + ry), fill=255)
     edge = Image.new("L", (w, h), 0)
-    ImageDraw.Draw(edge).ellipse((cx - rx, top_y - ry, cx + rx, top_y + ry), outline=255, width=int(0.7 * SS))
+    ImageDraw.Draw(edge).ellipse((cx - rx, top_y - ry, cx + rx, top_y + ry), outline=255, width=int(0.7 * scale * SS))
 
     def layer(mask: Image.Image, rgb: tuple[int, int, int]) -> np.ndarray:
         a = np.asarray(mask, np.float32) / 255
@@ -115,34 +126,46 @@ def stand(rows: int) -> np.ndarray:
     img = over(layer(edge, (246, 214, 160)), img)
     rgba = np.concatenate([img[..., :3], img[..., 3:] * 255], -1).clip(0, 255).astype(np.uint8)
     # Downsampled premultiplied so the edges do not darken.
-    small = Image.fromarray(rgba, "RGBA").convert("RGBa").resize((FRAME_W, row_px), Image.LANCZOS).convert("RGBA")
-    del cols
+    small = Image.fromarray(rgba, "RGBA").convert("RGBa").resize((frame_w, row_px), Image.LANCZOS).convert("RGBA")
     return np.asarray(small)
 
 
+def picture_rows(args: tuple[Path, tuple[int, ...]]) -> bytes:
+    path, kinds = args
+    return rows_file(clean(np.asarray(Image.open(path).convert("RGBA"))), kinds)
+
+
 def main() -> None:
-    mod = Path(sys.argv[1])
-    frames = sorted((mod / "assets" / "png").glob("f*.png"))
-    pictures = [clean(np.asarray(Image.open(p).convert("RGBA"))) for p in frames]
-    if "--measure" in sys.argv:
-        pngs = sum(p.stat().st_size for p in frames)
-        print(f"{len(frames)} frames, PNG files {pngs / 1e6:.2f} MB")
-        for name, kinds in [("none", (0,)), ("sub", (1,)), ("none|sub", (0, 1))]:
-            total = sum(len(rows_file(p, kinds)) for p in pictures)
-            print(f"  rows {name:9s} {total / 1e6:.2f} MB")
-        return
-    out = mod / "assets" / "rows"
+    src, out = Path(sys.argv[1]), Path(sys.argv[2])
+    frames = sorted(src.glob("f*.png"))
+    width, height = Image.open(frames[0]).size
+    scale = height // BASE_H
+    if (width, height) != (BASE_W * scale, BASE_H * scale):
+        sys.exit(f"frames are {width} x {height}, not {BASE_W} x {BASE_H} times a whole scale")
+    with Pool() as pool:
+        if "--measure" in sys.argv:
+            pngs = sum(p.stat().st_size for p in frames)
+            print(f"{len(frames)} frames at scale {scale}, PNG files {pngs / 1e6:.2f} MB")
+            for name, kinds in [("none", (0,)), ("sub", (1,)), ("none|sub", (0, 1))]:
+                total = sum(map(len, pool.map(picture_rows, [(p, kinds) for p in frames], chunksize=8)))
+                print(f"  rows {name:9s} {total / 1e6:.2f} MB")
+            return
+        pictures = pool.map(picture_rows, [(p, (0, 1)) for p in frames], chunksize=8)
     out.mkdir(parents=True, exist_ok=True)
     total = 0
-    for path, picture in zip(frames, pictures):
-        data = rows_file(picture, (0, 1))
-        (out / f"{path.stem}.bin").write_bytes(data)
+    for n in range(0, len(pictures), PACK):
+        data = pack_file(pictures[n : n + PACK])
+        if len(data) > READ_LIMIT:
+            sys.exit(f"pack {n // PACK} is {len(data)} bytes, over the {READ_LIMIT} a mod may read")
+        (out / f"p{n // PACK:04d}.bin").write_bytes(data)
         total += len(data)
     for rows in range(3, 16):
-        data = rows_file(clean(stand(rows)), (0, 1))
+        data = rows_file(clean(stand(rows, scale)), (0, 1))
         (out / f"stand-{rows}.bin").write_bytes(data)
         total += len(data)
-    print(f"{len(frames)} frames and 13 stands: {total / 1e6:.2f} MB in {out}")
+    packs = (len(pictures) + PACK - 1) // PACK
+    print(f"{len(pictures)} frames at scale {scale} in {packs} packs and 13 stands: {total / 1e6:.2f} MB in {out}")
 
 
-main()
+if __name__ == "__main__":
+    main()

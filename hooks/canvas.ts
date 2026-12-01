@@ -62,6 +62,28 @@ export function parseRows(bytes: Uint8Array): Rows {
   return rows
 }
 
+// A pack of pictures as tools/rows.py writes them: "KDP1", their count, each
+// one's length, then each one's rows file.
+export function parsePack(bytes: Uint8Array): Rows[] {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  if (view.getUint32(0, false) !== 0x4b445031) {
+    throw new Error('not a pack file (KDP1)')
+  }
+  const count = view.getUint16(4, true)
+  const out: Rows[] = []
+  let at = 6 + 4 * count
+  for (let i = 0; i < count; i++) {
+    const length = view.getUint32(6 + 4 * i, true)
+    if (at + length > bytes.length) {
+      throw new Error('pack file cut short')
+    }
+    out.push(parseRows(bytes.subarray(at, at + length)))
+    at += length
+  }
+
+  return out
+}
+
 // ---- deflate's fixed codes ----------------------------------------------------
 
 // Each code bit-reversed, as deflate packs Huffman codes from their top bit.

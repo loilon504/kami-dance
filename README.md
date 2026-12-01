@@ -177,13 +177,17 @@ walk (`walk ...`), and how smooth it was (`pace ...`).
 - `hooks/dancer.tsx`: draws her with block characters. `hooks/pulse.tsx`: draws nothing; it only tells the mod about
   each of Claude's frames, so the mod sends the next picture in step with them (the mod's own clock runs slowly on
   macOS: each tick goes through Claude's main thread).
-- `hooks/canvas.ts`: makes a PNG for each frame (60 frames a second while she walks) from picture rows compressed
-  ahead of time, so nothing is compressed while running. `hooks/walk.ts`: her steps speed up and then slow down,
-  never more than one pixel a frame.
-- `assets/png`: the 418 source frames (the music video draws 12 pictures a second, and she dances at that rate).
-  `assets/rows`: each frame's rows and her stand at each height, compressed, built with `tools/rows.py`
-  (`python -I tools/rows.py .`, needs `numpy` and `pillow`). `assets/sprites`: the sextant block-character drawings
-  at each height, built with `tools/blocks.py` (`python -I tools/blocks.py build . sextant <height>`).
+- `hooks/canvas.ts`: makes a PNG for each frame (60 frames a second, dancing in place and walking) from picture rows
+  compressed ahead of time, so nothing is compressed while running. `hooks/walk.ts`: her steps speed up and then
+  slow down, never more than one pixel a frame.
+- `assets/png`: the 418 source frames (the music video draws 12 pictures a second). Each was sharpened to twice the
+  pixels (Real-CUGAN) and four frames were drawn between each two (RIFE), 2090 in all, so she dances at 60.
+  `assets/rows/1x` (168 x 192) and `assets/rows/2x` (336 x 384, used from height 9): those frames' rows in packs of
+  ten, and her stand at each height. `bash tools/pictures.sh <realcugan dir> <rife dir> <work dir> assets/rows`
+  rebuilds them from `assets/png`. It needs the Ubuntu builds of realcugan-ncnn-vulkan 20220728 and
+  rife-ncnn-vulkan 20221029, a Vulkan GPU, and `python3` with `numpy` and `pillow`. `assets/sprites`: the sextant
+  block-character drawings at each height, built with `tools/blocks.py`
+  (`python -I tools/blocks.py build . sextant <height>`).
 - Measuring smoothness: `python3 -I tools/smoke.py --size 7` opens a Claude session with a ready-made reply in a fake
   terminal (`tools/ptyrun.py`, which records every byte), then `tools/meter.py` counts pictures per second and the
   gaps between them while she walks. It passes at 58 frames a second or more with the slowest 1% of frames under

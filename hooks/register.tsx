@@ -1,5 +1,5 @@
 import type { EngineInterface, Register, RenderNode } from 'claude-code'
-import { type Layer, parseRows, png, type Rows as CanvasRows } from './canvas'
+import { type Layer, parsePack, parseRows, png, type Rows as CanvasRows } from './canvas'
 import { newPace, type Pace, paced, paceReport, paceStopped } from './pace'
 import { isWalking, pictureSpeed, type Walk, walkAt, walkMs } from './walk'
 
@@ -31,12 +31,12 @@ import { isWalking, pictureSpeed, type Walk, walkAt, walkMs } from './walk'
 //
 // In a terminal that draws real pictures (kitty, Ghostty, herdr, iTerm2) she
 // is an `Image` as wide as her whole walk, swapped with `$.ui.blit`: she
-// dances at the music video's own twelve drawings a second, and walks at 60
-// frames a second, eased in and out, never more than a pixel of her picture
-// a frame. Each frame is a PNG made here (./canvas.ts) from her rows deflated
-// ahead (assets/rows, built by tools/rows.py) with her at that pixel; while
-// she walks one is sent every BLIT_GAP_MS or so, faster than the terminal
-// draws, so it shows a fresh one at each of its frames. Where the engine draws the
+// dances at 60 drawings a second (the music video's twelve, four drawn
+// between each two), and walks at 60 frames a second, eased in and out,
+// never more than a pixel of her picture a frame (two at twice the pixels).
+// Each frame is a PNG made here (./canvas.ts) from her rows deflated ahead
+// (assets/rows, built by tools/rows.py) with her at that pixel; one goes at
+// each of the engine's frames, so it shows a fresh one at each. Where the engine draws the
 // picture's alt instead (herdr unless CLAUDE_CODE_FORCE_TERMINAL_IMAGES is
 // set, tmux without passthrough), the first swap's refusal turns her to
 // sextants and says once what fixes it. A picture's cells are text the
@@ -274,13 +274,20 @@ const SAMPLE_FRAMES = 120
 const WINDOW_CHARS = 60000
 const WINDOW_SLACK = 12
 
-// Real pictures, where the terminal draws them: her 418 drawings
-// (assets/png, 168 x 192 with a clear ground), as rows (assets/rows), drawn
-// at the music video's twelve a second.
-const PICTURE_FRAMES = 418
-const PICTURE_FPS = 12
-const PICTURE_W = 168
+// Real pictures, where the terminal draws them: the music video's 418
+// drawings (assets/png, 168 x 192 with a clear ground) with four drawn
+// between each two, 2090 in all, drawn 60 a second. Their rows (assets/rows)
+// come at two sizes, `1x` at 168 x 192 and `2x` at 336 x 384, sharpened, from
+// SHARP_FROM rows tall on, where the terminal would stretch the smaller; each
+// file a pack of PICTURE_PACK, a sixth of a second of the dance, small enough
+// that reading one never holds up a frame (and under the 4 MiB `$.fs.read`
+// hands a mod).
+const PICTURE_FRAMES = 2090
+const PICTURE_FPS = 60
+const PICTURE_PACK = 10
+const PICTURE_W = 168 // at 1x
 const PICTURE_H = 192
+const SHARP_FROM = 9
 const PICTURE_PAD = 1 // clear columns tools/rows.py adds either side of her
 const PICTURE_ASPECT = 0.875 // width / height of the PNGs: 7 cells by 4 rows of 1:2 cells
 // The clock: while she walks it ticks each BLIT_TICK_MS, and a frame goes on
@@ -290,10 +297,11 @@ const PICTURE_ASPECT = 0.875 // width / height of the PNGs: 7 cells by 4 rows of
 // thread, asked again once the last has run, so a period runs long by that
 // trip (9 ms became 11.6, now and then 20, on a macOS VM): short ticks and a
 // gap of our own keep the frames even. Each REST_MS while she dances in place
-// (half a drawing, so none is missed), each IDLE_MS with no one to draw.
+// (half a drawing, so none is missed; the pulse's posts bring most), each
+// IDLE_MS with no one to draw.
 const BLIT_TICK_MS = 4
 const BLIT_GAP_MS = 8.5
-const REST_MS = 41
+const REST_MS = 8
 const IDLE_MS = 250
 const SEXTANT_MS = 83
 // Swaps refused in a row, for another cause than the alt, before her frames
@@ -728,8 +736,12 @@ type Kami = {
   // How she is drawn now, as the last look found: what a tick does.
   isPicture: boolean
   root: string
-  // Her drawings' rows as read (assets/rows), and her stand's at her height.
+  // Her pictures' size (1 or 2 times 168 x 192, by her height); the drawings'
+  // rows read (assets/rows), kept for the packs around the one she dances
+  // now; each pack asked for; her stand's rows at her height.
+  scale: number
   frames: (CanvasRows | undefined)[]
+  packs: Map<number, Promise<void>>
   stand: CanvasRows | undefined
   rowsLoad?: Promise<void>
   // What the last tree drawn for her host holds, and the frame last sent:
@@ -750,9 +762,8 @@ type Kami = {
   // the last tick found her walking.
   pace: Pace
   wasWalking: boolean
-  // The pulse beside her picture (./pulse.tsx): whether it was last told to
-  // post every frame, and its posts heard since the last walk ended.
-  isPulseFast: boolean
+  // The pulse beside her picture (./pulse.tsx): its posts heard while she
+  // walked, since the last walk ended.
   pulses: number
   // Where the log goes (KAMI_DANCE_LOG); none, it is kept in memory alone.
   logPath?: string
@@ -1160,8 +1171,10 @@ async function lookFor($: EngineInterface, k: Kami, viewport: Drawing['viewport'
   await readClock($, k)
   k.isPicture = isPicture
   k.root = root
+  // In pixels at 1x, so at 2x she walks as fast, two of its pixels a frame.
   k.speed = isPicture ? pictureSpeed(PICTURE_W / box.cols, PICTURE_SPEED_CAP) : SEXTANT_SPEED
   if (isPicture) {
+    k.scale = tall >= SHARP_FROM ? 2 : 1
     await loadRows($, k, tall)
   }
   runClock($, k)
@@ -1248,12 +1261,6 @@ function gapNow(k: Kami): number {
   return k.isWallClock ? msNow() : k.time
 }
 
-// Whether the pulse should post every frame: while she walks, and from a
-// little before a walk can start.
-function isPulseFast(k: Kami, now: number): boolean {
-  return isWalking(k.walk, now) || now >= k.walk.restUntil - 300
-}
-
 // In block characters: a step into another column moves her box, on a
 // redraw; near the end of the window of the dance she was handed, a redraw
 // hands her the next one (asked again each half second until it is drawn).
@@ -1276,7 +1283,7 @@ function sextantTick($: EngineInterface, k: Kami, now: number) {
   }
 }
 
-// Her drawing at `now`: the music video's twelve a second.
+// Her drawing at `now`: 60 a second.
 function drawingAt(now: number): number {
   return Math.floor((now * PICTURE_FPS) / 1000) % PICTURE_FRAMES
 }
@@ -1296,39 +1303,61 @@ function toBase64(bytes: Uint8Array): string {
   return (bytes as unknown as { toBase64(): string }).toBase64()
 }
 
-function rowsOf($: EngineInterface, name: string): Promise<CanvasRows> {
+function fileOf($: EngineInterface, scale: number, name: string): Promise<Uint8Array> {
   return $.fs
-    .read(`${$.plugin.root}/assets/rows/${name}.bin`, { as: 'bytes' })
-    .then(read => parseRows(fromBase64((read as { base64: string }).base64)))
+    .read(`${$.plugin.root}/assets/rows/${scale}x/${name}.bin`, { as: 'bytes' })
+    .then(read => fromBase64((read as { base64: string }).base64))
 }
 
-// Reads her stand at this height and the drawing she dances now, then every
-// other drawing's rows in the background, from the next on, so each is there
-// before its turn. Resolves once the first are read (or could not be).
-function loadRows($: EngineInterface, k: Kami, tall: number): Promise<void> {
-  const read = (n: number) =>
-    rowsOf($, `f${String(n).padStart(4, '0')}`).catch((err: unknown) => {
-      note(k, `f${n} rows: ${String(err)}`)
-      return undefined
-    })
-  k.rowsLoad ??= (async () => {
-    const t0 = Date.now()
-    k.stand = await rowsOf($, `stand-${tall}`).catch((err: unknown) => {
-      note(k, `stand-${tall} rows: ${String(err)}`)
-      return undefined
-    })
-    const first = drawingAt(nowOf(k))
-    k.frames[first] = await read(first)
-    if (k.frames[first] === undefined) {
-      return
+const PACKS = Math.ceil(PICTURE_FRAMES / PICTURE_PACK)
+
+// Asks for the pack (a sixth of a second of the dance) holding her drawing
+// at `now` and the two after, so each drawing is there before its turn, and
+// lets go of the rows of every other but the last, so she keeps a few packs
+// in memory. A pack that could not be read is not asked again until let go.
+// Resolves once the pack she dances now is read (or could not be).
+function keepRows($: EngineInterface, k: Kami, now: number): Promise<void> {
+  const pack = Math.floor(drawingAt(now) / PICTURE_PACK)
+  const wanted = [pack, (pack + 1) % PACKS, (pack + 2) % PACKS]
+  const kept = new Set([...wanted, (pack + PACKS - 1) % PACKS])
+  for (const n of k.packs.keys()) {
+    if (!kept.has(n)) {
+      k.packs.delete(n)
+      k.frames.fill(undefined, n * PICTURE_PACK, (n + 1) * PICTURE_PACK)
     }
-    void (async () => {
-      for (let i = 1; i < PICTURE_FRAMES; i++) {
-        const n = (first + i) % PICTURE_FRAMES
-        k.frames[n] ??= await read(n)
-      }
-      note(k, `rows read: ${k.frames.filter(Boolean).length} drawings in ${Date.now() - t0} ms`)
-    })()
+  }
+  for (const n of wanted) {
+    if (!k.packs.has(n)) {
+      const scale = k.scale
+      const read = fileOf($, scale, `p${String(n).padStart(4, '0')}`).then(
+        bytes => {
+          if (k.packs.has(n) && k.scale === scale) {
+            parsePack(bytes).forEach((rows, i) => {
+              k.frames[n * PICTURE_PACK + i] = rows
+            })
+          }
+        },
+        (err: unknown) => {
+          note(k, `p${n} rows: ${String(err)}`)
+        },
+      )
+      k.packs.set(n, read)
+    }
+  }
+
+  return k.packs.get(pack) ?? Promise.resolve()
+}
+
+// Reads her stand at this height and the pack of drawings she dances now.
+function loadRows($: EngineInterface, k: Kami, tall: number): Promise<void> {
+  k.rowsLoad ??= (async () => {
+    k.stand = await fileOf($, k.scale, `stand-${tall}`)
+      .then(parseRows)
+      .catch((err: unknown) => {
+        note(k, `stand-${tall} rows: ${String(err)}`)
+        return undefined
+      })
+    await keepRows($, k, nowOf(k))
   })()
 
   return k.rowsLoad
@@ -1351,7 +1380,7 @@ function stripPng(k: Kami, c: Canvas, strip: Strip, drawing: number, x: number):
   }
   const layers: Layer[] = [{ rows, x, y: 0 }]
   if (c.hasStand && k.stand !== undefined) {
-    layers.push({ rows: k.stand, x, y: PICTURE_H })
+    layers.push({ rows: k.stand, x, y: PICTURE_H * k.scale })
   }
   const data = toBase64(png(c.width, strip.y0, strip.y1, layers))
   if (sent === null || sent.drawing !== drawing || sent.x !== x) {
@@ -1370,6 +1399,7 @@ function pictureTick($: EngineInterface, k: Kami, here: Host, now: number) {
   if (c === null || c.requestId !== here.id || !isSame(c.spot, here.spot)) {
     return
   }
+  void keepRows($, k, now)
   if (k.isRedrawing) {
     if (now - k.askedAt >= 100) {
       k.askedAt = now
@@ -1541,11 +1571,13 @@ function overlay(k: Kami, parts: Parts, look: Look, site: Site, spot: Spot): Ren
     // a strip a run of rows of one ground (a diff's red and green), each a
     // box of that ground holding the canvas's pixel rows for it, so the clear
     // pixels show the row's colour, not the terminal's.
-    const pxPerCol = PICTURE_W / box.cols
-    const width = Math.round((spot.to - spot.from) * pxPerCol) + PICTURE_W + 2 * PICTURE_PAD
-    const standPx = k.stand?.height ?? Math.round(PICTURE_H / box.rows)
+    const pictureW = PICTURE_W * k.scale
+    const pictureH = PICTURE_H * k.scale
+    const pxPerCol = pictureW / box.cols
+    const width = Math.round((spot.to - spot.from) * pxPerCol) + pictureW + 2 * PICTURE_PAD
+    const standPx = k.stand?.height ?? Math.round(pictureH / box.rows)
     const yOf = (row: number) =>
-      row < box.rows ? Math.round((row * PICTURE_H) / box.rows) : PICTURE_H + (row > box.rows ? standPx : 0)
+      row < box.rows ? Math.round((row * pictureH) / box.rows) : pictureH + (row > box.rows ? standPx : 0)
     const strips = runsOf(site.bands, spot.top, tall).map((run, i) => ({
       key: i === 0 ? 'dancer' : `dancer-${i}`,
       y0: yOf(run.from),
@@ -1562,8 +1594,7 @@ function overlay(k: Kami, parts: Parts, look: Look, site: Site, spot: Spot): Ren
       <Image key={strip.key} source={{ png: stripPng(k, c, strip, drawing, x) }} columns={span} rows={strip.rows} alt=" " />
     )
     // No room of its own (it draws nothing): the frames' pulse.
-    k.isPulseFast = isPulseFast(k, now)
-    const pulse = <Client key="pulse" module="./pulse.tsx" props={{ fast: k.isPulseFast }} />
+    const pulse = <Client key="pulse" module="./pulse.tsx" props={{}} />
     const only = strips[0]
     if (strips.length === 1 && only !== undefined && only.band === undefined) {
       return place([image(only), pulse])
@@ -1660,7 +1691,9 @@ export const register: Register = (on, options) => {
     time: 0,
     isPicture: false,
     root: '',
+    scale: 1,
     frames: [],
+    packs: new Map(),
     stand: undefined,
     canvas: null,
     sent: null,
@@ -1671,7 +1704,6 @@ export const register: Register = (on, options) => {
     refusal: null,
     pace: newPace(),
     wasWalking: false,
-    isPulseFast: false,
     pulses: 0,
     spriteLoads: new Map(),
     longest: new Map(),
@@ -1869,7 +1901,9 @@ export const register: Register = (on, options) => {
       const cols = Math.max(1, Math.round(tall * 2 * PICTURE_ASPECT))
       // Her first drawing, made as she is made in the chat; the PNG file
       // where her rows cannot be read.
-      const first = await rowsOf($, 'f0000').catch(() => undefined)
+      const first = await fileOf($, tall >= SHARP_FROM ? 2 : 1, 'p0000')
+        .then(bytes => parsePack(bytes)[0])
+        .catch(() => undefined)
       const source =
         first === undefined
           ? { file: `${$.plugin.root}/assets/png/f0000.png`, format: 'png' as const }
@@ -1928,9 +1962,9 @@ export const register: Register = (on, options) => {
     )
   })
 
-  // The pulse beside her picture (./pulse.tsx) says a frame went by: while
-  // she walks, her next frame goes now, to be there for the engine's next;
-  // the answer tells the pulse whether to post every frame.
+  // The pulse beside her picture (./pulse.tsx) says a frame went by: her next
+  // frame goes now, to be there for the engine's next (while she dances in
+  // place, only when her drawing has changed).
   on('ui.message', async ($, e, next) => {
     if (e.element !== 'pulse') {
       return next(e)
@@ -1942,15 +1976,10 @@ export const register: Register = (on, options) => {
     const now = nowOf(k)
     if (isWalking(k.walk, now)) {
       k.pulses += 1
-      pictureTick($, k, here, now)
     }
-    const fast = isPulseFast(k, now)
-    if (fast === k.isPulseFast) {
-      return {}
-    }
-    k.isPulseFast = fast
+    pictureTick($, k, here, now)
 
-    return { props: { fast } }
+    return {}
   })
 
   on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
