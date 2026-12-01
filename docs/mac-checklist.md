@@ -1,7 +1,7 @@
 # Thử trên máy Mac thật: Ghostty, kitty, iTerm2
 
-CI (macos-15) chỉ kiểm tra được những gì Claude gửi ra terminal. Mắt người mới biết terminal vẽ cô có đẹp và mượt
-không. Làm danh sách này một lần cho mỗi terminal, ghi kết quả vào bảng ở cuối.
+CI không chạy trên macOS (GitHub không cấp máy macos-15), nên chỉ có danh sách này kiểm tra cô trên Mac. Mắt người
+mới biết terminal vẽ cô có đẹp và mượt không. Làm danh sách này một lần cho mỗi terminal, ghi kết quả vào bảng ở cuối.
 
 ## Chuẩn bị (một lần)
 

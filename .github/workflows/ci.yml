@@ -1,5 +1,5 @@
 # The mod's tests, and a recorded Claude session that shows her picture
-# reaching the terminal (tools/smoke.py), on Linux and macOS.
+# reaching the terminal (tools/smoke.py), on Linux. No macOS: GitHub gives this repo no macos-15 runner.
 name: ci
 
 on:
@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-15]
+        os: [ubuntu-24.04]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     env:

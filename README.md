@@ -193,7 +193,7 @@ walk (`walk ...`), and how smooth it was (`pace ...`).
   gaps between them while she walks. It passes at 58 frames a second or more with the slowest 1% of frames under
   25 ms apart. `--fresh-home` uses a new home folder (as on CI; needs `ANTHROPIC_API_KEY` set to any value),
   `--terminal herdr` tries herdr with only the `env` in settings, `--terminal herdr-bare` tries herdr with nothing set
-  up (she must fall back to block characters). CI (`.github/workflows/ci.yml`) runs these on Ubuntu and macOS 15.
+  up (she must fall back to block characters). CI (`.github/workflows/ci.yml`) runs these on Ubuntu.
 - The limit left is Claude's own: once a second Claude collects garbage (8 to 30 ms on the test machines), and no
   frame is sent during that time. Sending a 1x1 picture instead of hers is late in exactly the same way, so making
   her picture smaller doesn't help.
