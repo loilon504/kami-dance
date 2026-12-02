@@ -13,6 +13,9 @@ back and forth, and scrolls along with the text.
 - Ghostty and kitty: she is a real picture.
 - herdr: she is a real picture after one setting (see the box below).
 - Other terminals (Windows Terminal, ...): she is drawn with block characters.
+- A background session (`claude --bg`, watched with `claude attach`): she is drawn with block characters in every
+  terminal. Attaching to a background session sometimes joins a picture halfway, and the picture's data then shows
+  up in the chat as a line of random letters (Claude Code 2.1.334).
 
 > [!IMPORTANT]
 > **Using herdr?** Claude Code doesn't know yet that herdr can draw pictures, so it won't draw them there unless
@@ -97,7 +100,7 @@ again) closes the menu. The menu's labels are in Vietnamese; the table gives eac
 |---|---|
 | Dancer (`Cô bé`) | show, hide |
 | Height (`Cao`) | `−` `+`, from 3 to 15 rows |
-| Real pictures (`Ảnh thật`) | when the terminal can draw them (kitty, Ghostty, herdr), or off: always sextant block characters, lighter on the machine |
+| Real pictures (`Ảnh thật`) | when the terminal can draw them (kitty, Ghostty, herdr; never in a background session), or off: always sextant block characters, lighter on the machine |
 | Where she dances (`Nhảy ở`) | messages and diffs, messages only, diffs only |
 | Walking (`Đi lại`) | on, or off: she dances in place |
 | Auto theme (`Theme auto`) | light background, dark background (see "Light and dark themes" below) |
@@ -153,7 +156,8 @@ The slowest 1% of frames being 16 ms apart or less means smooth: every frame Cla
 
 If the terminal can draw pictures but she is drawn with block characters, read the line the mod wrote in the chat
 (it starts with `kami-dance`): it says what to fix. In herdr that is the `env` line from the box at the top of this
-page; in tmux it is `set -g allow-passthrough on` and `set -g focus-events on` in `~/.tmux.conf`.
+page; in tmux it is `set -g allow-passthrough on` and `set -g focus-events on` in `~/.tmux.conf`. In a background
+session (`claude --bg`) block characters are expected: the menu says so.
 
 Start Claude with the mod's log turned on, then read that file:
 
