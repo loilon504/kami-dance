@@ -181,12 +181,15 @@ walk (`walk ...`), and how smooth it was (`pace ...`).
   compressed ahead of time, so nothing is compressed while running. `hooks/walk.ts`: her steps speed up and then
   slow down, never more than one pixel a frame.
 - `assets/png`: the 418 source frames (the music video draws 12 pictures a second). Each was sharpened to twice the
-  pixels (Real-CUGAN) and four frames were drawn between each two (RIFE), 2090 in all, so she dances at 60.
+  pixels (Real-CUGAN) and four frames were drawn between each two (RIFE), 2090 in all, so she dances at 60. Every
+  in-between is kept: where RIFE faded one drawing into the next (a blink, a turn), `tools/deghost.py` puts that part
+  back from the nearer drawing, so it changes once, mid-pair; `tools/crisp.py` makes each in-between as crisp as the
+  drawings; `tools/smoothness.py` fails the build if a frame holds still, a fade is back or the in-betweens go soft.
   `assets/rows/1x` (168 x 192) and `assets/rows/2x` (336 x 384, used from height 9): those frames' rows in packs of
   ten, and her stand at each height. `bash tools/pictures.sh <realcugan dir> <rife dir> <work dir> assets/rows`
   rebuilds them from `assets/png`. It needs the Ubuntu builds of realcugan-ncnn-vulkan 20220728 and
-  rife-ncnn-vulkan 20221029, a Vulkan GPU, and `python3` with `numpy` and `pillow`. `assets/sprites`: the sextant
-  block-character drawings at each height, built with `tools/blocks.py`
+  rife-ncnn-vulkan 20221029, a Vulkan GPU, and `python3` with `numpy`, `pillow` and `opencv-python-headless`.
+  `assets/sprites`: the sextant block-character drawings at each height, built with `tools/blocks.py`
   (`python -I tools/blocks.py build . sextant <height>`).
 - Measuring smoothness: `python3 -I tools/smoke.py --size 7` opens a Claude session with a ready-made reply in a fake
   terminal (`tools/ptyrun.py`, which records every byte), then `tools/meter.py` counts pictures per second and the
