@@ -872,6 +872,52 @@ test('the menu under herdr asks the engine, and on a refusal says the fix', asyn
   await menu.unmount()
 })
 
+// A background session (claude --bg), viewed with claude attach: the viewer
+// may join a picture halfway and print its base64 as text (2.1.334).
+function backgroundEnv(_: unknown, e: { name: string }) {
+  const values: Record<string, string> = {
+    KITTY_WINDOW_ID: '1',
+    CLAUDE_CODE_FORCE_TERMINAL_IMAGES: '1',
+    CLAUDE_CODE_SESSION_KIND: 'bg',
+  }
+
+  return { value: values[e.name] }
+}
+
+test('in a background session she is drawn in block characters, even with pictures forced', async ($, on) => {
+  on('env.get', backgroundEnv)
+  on('fs.read', (_, e) => ({ value: spriteFile(e.path) }))
+  const blits: unknown[] = []
+  on('ui.blit', (_, e) => {
+    blits.push(e)
+
+    return { value: {} }
+  })
+  const props = { text: TEXT, isFirstOfReply: true }
+  const ui = await $.ui.mount({
+    plugin: 'kami-dance',
+    surface: 'terminal',
+    component: 'AssistantMessage',
+    requestId: 'msg-bg',
+    viewport: VIEW,
+    props,
+  })
+  await ui.redraw({ ...props, onScreen: { first: 0, last: LAID_OUT - 1, of: LAID_OUT } })
+  expect(await ui.find({ type: 'Image' })).toBeUndefined()
+  expect(JSON.stringify(await ui.drawn({ in: 'dancer' }))).toContain('▀')
+  expect(blits).toHaveLength(0)
+  await ui.unmount()
+})
+
+test('the menu in a background session says why she is in block characters', async ($, on) => {
+  on('env.get', backgroundEnv)
+  on('fs.read', (_, e) => ({ value: spriteFile(e.path) }))
+  const menu = await $.ui.mount({ ...SETTINGS_PANE, surface: 'terminal' })
+  expect(JSON.stringify(await menu.drawn())).toContain('claude --bg')
+  expect(await menu.find({ type: 'Image' })).toBeUndefined()
+  await menu.unmount()
+})
+
 test('with pictures off, kitty draws her in block characters', { options: { pictures: 'off' } }, async ($, on) => {
   on('env.get', (_, e) => ({ value: e.name === 'KITTY_WINDOW_ID' ? '1' : undefined }))
   on('fs.read', (_, e) => ({ value: spriteFile(e.path) }))

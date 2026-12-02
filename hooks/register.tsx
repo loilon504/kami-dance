@@ -752,6 +752,8 @@ type Kami = {
   isRedrawing: boolean
   // TERM_PROGRAM, which words the fix when pictures are refused.
   program: string | undefined
+  // A background session (claude --bg): she is drawn in sextants.
+  isBackground: boolean
   // A swap was taken: the terminal draws her pictures.
   isDrawn: boolean
   // The engine's refusal when it draws her picture's alt, not the picture:
@@ -818,17 +820,28 @@ function note(k: Kami, line: string) {
 // pictures, though Claude may not send it any), or forced. Only the engine knows whether it really sends them: the
 // first swap's answer says (`blitAnswered`), and a refusal turns her to
 // sextants.
-function seesPictures(k: Kami, [kitty, term, program, forced]: (string | undefined)[]): boolean {
+//
+// Never in a background session (claude --bg, CLAUDE_CODE_SESSION_KIND=bg),
+// forced or not: a viewer that attaches to it may get the byte stream from
+// the middle of a picture's escape and print its base64 as text (2.1.334:
+// 3 attaches in 16 did).
+function seesPictures(k: Kami, [kitty, term, program, forced, kind]: (string | undefined)[]): boolean {
   k.program = program
+  k.isBackground = kind?.trim() === 'bg'
   const yes =
-    Boolean(kitty) ||
-    (term ?? '').includes('kitty') ||
-    term === 'xterm-ghostty' ||
-    program === 'ghostty' ||
-    program === 'iTerm.app' ||
-    program === 'herdr' ||
-    Boolean(forced)
-  note(k, `pictures: ${yes} (TERM ${term ?? '-'}, TERM_PROGRAM ${program ?? '-'}, forced ${forced ?? '-'})`)
+    !k.isBackground &&
+    (Boolean(kitty) ||
+      (term ?? '').includes('kitty') ||
+      term === 'xterm-ghostty' ||
+      program === 'ghostty' ||
+      program === 'iTerm.app' ||
+      program === 'herdr' ||
+      Boolean(forced))
+  note(
+    k,
+    `pictures: ${yes} (TERM ${term ?? '-'}, TERM_PROGRAM ${program ?? '-'}, forced ${forced ?? '-'}, ` +
+      `session ${kind ?? '-'})`,
+  )
 
   return yes
 }
@@ -1118,13 +1131,15 @@ function pickHost(k: Kami, box: Size): Host | null {
   return best?.host ?? null
 }
 
-// Whether this terminal draws real pictures (kitty, Ghostty, or forced).
+// Whether this terminal draws real pictures (kitty, Ghostty, or forced), in
+// a session that is not in the background.
 function terminalSeesPictures($: EngineInterface, k: Kami): Promise<boolean> {
   k.picturesLoad ??= Promise.all([
     $.env.get('KITTY_WINDOW_ID'),
     $.env.get('TERM'),
     $.env.get('TERM_PROGRAM'),
     $.env.get('CLAUDE_CODE_FORCE_TERMINAL_IMAGES'),
+    $.env.get('CLAUDE_CODE_SESSION_KIND'),
   ]).then(
     values => seesPictures(k, values),
     () => false,
@@ -1700,6 +1715,7 @@ export const register: Register = (on, options) => {
     denies: 0,
     isRedrawing: false,
     program: undefined,
+    isBackground: false,
     isDrawn: false,
     refusal: null,
     pace: newPace(),
@@ -1881,7 +1897,10 @@ export const register: Register = (on, options) => {
             : 'Terminal này vẽ ảnh thật, nên cô là ảnh thật. Kiểm tra: đang hỏi Claude có gửi ảnh cho nó không…'
           : canPicture
             ? 'Ảnh thật tắt: cô được vẽ bằng ký tự khối (sextant).'
-            : 'Terminal này không vẽ ảnh thật: cô được vẽ bằng ký tự khối (sextant).'
+            : k.isBackground
+              ? 'Phiên chạy ngầm (claude --bg): cô được vẽ bằng ký tự khối (sextant), vì khi gắn vào xem ' +
+                '(claude attach), Claude có lúc in dữ liệu ảnh thành chữ.'
+              : 'Terminal này không vẽ ảnh thật: cô được vẽ bằng ký tự khối (sextant).'
     const report = paceReport(k.pace)
     const smoothness = !isPicture || k.refusal !== null
       ? null
