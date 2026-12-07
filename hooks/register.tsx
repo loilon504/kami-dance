@@ -32,8 +32,9 @@ import { isWalking, pictureSpeed, type Walk, walkAt, walkMs } from './walk'
 // In a terminal that draws real pictures (kitty, Ghostty, herdr, iTerm2) she
 // is an `Image` as wide as her whole walk, swapped with `$.ui.blit`: she
 // dances at 60 drawings a second (the music video's twelve, four drawn
-// between each two), and walks at 60 frames a second, eased in and out,
-// never more than a pixel of her picture a frame (two at twice the pixels).
+// between each two on average), and walks at 60 frames a second, eased in
+// and out, never more than a pixel of her picture a frame (two at twice the
+// pixels).
 // Each frame is a PNG made here (./canvas.ts) from her rows deflated ahead
 // (assets/rows, built by tools/rows.py) with her at that pixel; one goes at
 // each of the engine's frames, so it shows a fresh one at each. Where the engine draws the
@@ -275,13 +276,13 @@ const WINDOW_CHARS = 60000
 const WINDOW_SLACK = 12
 
 // Real pictures, where the terminal draws them: the music video's 418
-// drawings (assets/png, 168 x 192 with a clear ground) with four drawn
-// between each two, 2090 in all, drawn 60 a second. Their rows (assets/rows)
-// come at two sizes, `1x` at 168 x 192 and `2x` at 336 x 384, sharpened, from
-// SHARP_FROM rows tall on, where the terminal would stretch the smaller; each
-// file a pack of PICTURE_PACK, a sixth of a second of the dance, small enough
-// that reading one never holds up a frame (and under the 4 MiB `$.fs.read`
-// hands a mod).
+// drawings (assets/png, 168 x 192 with a clear ground) with three to eight
+// frames a pair (assets/times.json), 2090 in all, drawn 60 a second. Their
+// rows (assets/rows) come at two sizes, `1x` at 168 x 192 and `2x` at
+// 336 x 384, sharpened, from SHARP_FROM rows tall on, where the terminal
+// would stretch the smaller; each file a pack of PICTURE_PACK, a sixth of a
+// second of the dance, small enough that reading one never holds up a frame
+// (and under the 4 MiB `$.fs.read` hands a mod).
 const PICTURE_FRAMES = 2090
 const PICTURE_FPS = 60
 const PICTURE_PACK = 10
