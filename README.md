@@ -4,18 +4,23 @@ The dancing girl from "Shukusei!! Loli Kami Requiem" lives in Claude Code's chat
 the right of messages, and on the green and red rows of a diff when Claude edits a file. She has a small stand, walks
 back and forth, and scrolls along with the text.
 
+As a real picture she dances at 60 frames a second, as often as Claude redraws the screen: the music video has 12
+drawings a second, and the frames between them were drawn in ahead of time. Drawn with block characters she dances
+at the music video's 12.
+
 <p align="center">
-  <img src="docs/demo.gif" alt="kami-dance in a Claude Code session: the girl dances and walks beside Claude's reply, and scrolls with the text" width="900">
+  <img src="docs/demo.webp" alt="kami-dance in a Claude Code session: the girl dances at 60 frames a second and walks beside Claude's reply, and scrolls with the text" width="900">
 </p>
 
-<p align="center"><sub>Recorded in Ghostty on Linux, Claude Code 2.1.332, height 12, dark theme.</sub></p>
+<p align="center"><sub>Filmed in Ghostty 1.4.0 on Linux (Wayland), kami-dance 0.12.0, Claude Code 2.1.337, height 12,
+dark theme: 60 frames a second, as Ghostty showed them.</sub></p>
 
 - Ghostty and kitty: she is a real picture.
 - herdr: she is a real picture after one setting (see the box below).
 - Other terminals (Windows Terminal, ...): she is drawn with block characters.
 - A background session (`claude --bg`, watched with `claude attach`): she is drawn with block characters in every
-  terminal. Attaching to a background session sometimes joins a picture halfway, and the picture's data then shows
-  up in the chat as a line of random letters (Claude Code 2.1.334).
+  terminal, because attaching to a background session (Claude Code 2.1.334) can join a picture halfway, and the
+  picture's data would then show up in the chat as a line of random letters.
 
 > [!IMPORTANT]
 > **Using herdr?** Claude Code doesn't know yet that herdr can draw pictures, so it won't draw them there unless
@@ -37,6 +42,8 @@ back and forth, and scrolls along with the text.
 
 - The latest Claude Code CLI.
 - Claude Code's fullscreen mode (step 2 below turns it on).
+- About 830 MB of disk. Her 2090 pictures, at two sizes, take 270 MB, and Claude keeps two copies: the marketplace's
+  (550 MB with its git data) and the installed one (284 MB). Installing downloads about 270 MB.
 
 ## Install on Linux (Ghostty + herdr)
 
@@ -211,4 +218,7 @@ walk (`walk ...`), and how smooth it was (`pace ...`).
   frame is sent during that time. Sending a 1x1 picture instead of hers is late in exactly the same way, so making
   her picture smaller doesn't help.
 - Testing on a real Mac (Ghostty, kitty, iTerm2): [docs/mac-checklist.md](docs/mac-checklist.md).
+- `docs/demo.webp`: a real Ghostty window on GNOME Wayland, filmed through Mutter's own screen cast at 60 frames a
+  second and kept as an animated WebP, because a GIF plays 50 frames a second at most.
+  `bash .claude/readme/make_demo.sh` in commit ded73e6 films it again (its `notes.md` says how).
 - Trying it out: `claude plugin test .` and `claude plugin validate .`
