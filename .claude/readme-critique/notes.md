@@ -3,7 +3,8 @@
 Branch `readme-critique` (from `product-context`, which adds PRODUCT.md; both rebased onto `main` 82787f5, 0.12.1).
 Task: fix all 43 findings of the critique of README.md (`.impeccable/critique/2026-12-11T04-26-41Z__readme-md.md`,
 25/40), then critique again: 30/40 with 27 findings (`2026-12-11T08-02-30Z__readme-md.md`), all fixed in a second
-round.
+round; a third critique gave 29/40 with 15 (`2026-12-11T08-21-39Z__readme-md.md`), the README's part of them fixed in
+a third round.
 
 ## Facts checked for the new text
 - MV credits: the YouTube description of https://www.youtube.com/watch?v=Ci_zad39Uhw (oEmbed: channel しぐれうい,
@@ -46,3 +47,18 @@ round.
 2.1.345, Ghostty 1.4.0). Across her picture, thin lines show where the diff's rows change colour: at the top of the red
 rows and where red meets green (`diff-seams.png`, from 9.5 s). They stay put frame after frame, so they are drawn, not
 a capture tear. The README doesn't show her on a diff until that is fixed.
+
+## Inside tmux (checked)
+A tmux 3.4 pane started from `TERM_PROGRAM=ghostty TERM=xterm-ghostty KITTY_WINDOW_ID=7` sees `TERM=tmux-256color`,
+`TERM_PROGRAM=tmux`, `KITTY_WINDOW_ID=7`. `seesPictures` (`register.tsx` ~829) knows tmux by none of them, so behind
+tmux only kitty (through `KITTY_WINDOW_ID`) gets a real picture; Ghostty and iTerm2 get block characters. Untested end
+to end. A code fix: treat `TERM_PROGRAM=tmux` as "ask the engine", whose refusal already carries `tmux-passthrough`.
+
+## Filming the menu: not done
+A film of `/dance` (`--key '4:/dance' --key '5:\r'`) caught other windows on the desktop once the person at it
+switched windows, so it was deleted unseen past that point. Film the menu only while nobody uses the screen.
+
+## The herdr script (third version)
+Backs up only on the first run (`settings.json.bak` is kept), copies in Python after the JSON check. Run on throwaway
+homes: existing file (keys kept, backup made), second run (first backup kept), no file and empty file (created, no
+backup), invalid JSON (exit 1, file unchanged, no backup), restore with `mv` (original back).

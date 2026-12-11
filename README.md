@@ -14,21 +14,21 @@ fan work.
 </p>
 
 <p align="center"><sub>She walks beside a reply in a real Ghostty 1.4.0 window on Linux · kami-dance 0.12.0 ·
-Claude Code 2.1.337 · height 12 · dark theme · 60 frames a second</sub></p>
+Claude Code 2.1.337 · height 12 · dark theme · filmed at 60 frames a second</sub></p>
 
 ## Picture or block characters
 
 In a terminal that can draw pictures she is a real picture at 60 frames a second, a new one each time Claude redraws
 the screen. The music video has 12 drawings a second; the frames between them were made ahead of time
-([how](#how-she-reaches-60-frames-a-second)). Every other terminal draws her with block characters, at the video's 12
-drawings a second:
+([how](#her-60-frames-a-second)). Every other terminal draws her with block characters, at the video's 12
+drawings a&nbsp;second:
 
 | Terminal | She is drawn as |
 |---|---|
 | [Ghostty, kitty](#ghostty-and-kitty) | a real picture |
 | [iTerm2](#iterm2) 3.5 or later (macOS) | a real picture, expected but not yet tested |
 | [herdr](#herdr) | a real picture, after one setting |
-| Inside [tmux](#tmux) | as in the terminal outside it, after two settings |
+| Inside [tmux](#tmux) | block characters; from kitty, a real picture is expected after two settings |
 | [Windows Terminal](#windows-terminal), GNOME Terminal, VS Code and the rest | block characters |
 | A [background session](#in-a-background-session) (`claude --bg`), in any terminal | block characters |
 
@@ -49,7 +49,7 @@ height 12. How the blocks look depends on the terminal's font.</sub></p>
 
 ## Install
 
-The same commands on Linux, macOS and Windows (PowerShell or Windows Terminal). Claude Code installs mods as plugins,
+The same commands on Linux, macOS and Windows (PowerShell). Claude Code installs mods as plugins,
 so the commands say `plugin`.
 
 ### 1. Install the mod
@@ -59,7 +59,9 @@ claude update
 claude plugin install kami-dance --marketplace loilon504/kami-dance --config size=12
 ```
 
-If asked `Add marketplace?`, type `y`.
+If asked `Add marketplace?`, type `y`. `--config size=12` makes her 12 rows tall (4 without it). If your terminal's
+background is dark, add `--config autoTheme=dark` as well, so the cells around her in a diff match it
+([why](#light-and-dark-themes)).
 
 ### 2. Turn on fullscreen
 
@@ -76,9 +78,6 @@ Claude restarts and resumes your session, and stays in fullscreen from then on. 
 Ask Claude for something with a long answer, for example `list 20 steps to make a pot of tea, one per line`. She
 appears to the right of the reply where 13 lines in a row are short enough to leave room for her: 12 for her at
 height 12, and 1 for her stand. The smaller she is, the more often she fits: type `/dance 6` to make her 6 rows tall.
-
-If your terminal is dark and Claude's theme is `auto` (see `/config`, the Theme row), type `/dance` and set
-`Theme auto` to dark (`nền tối`), so the cells around her in a diff match it ([why](#light-and-dark-themes)).
 
 If she doesn't appear, see [She doesn't appear](#she-doesnt-appear).
 
@@ -112,40 +111,43 @@ no file, or an empty one, the whole file is:
 { "env": { "CLAUDE_CODE_FORCE_TERMINAL_IMAGES": "1" } }
 ```
 
-Or paste this into a terminal. It saves a copy of the file as `settings.json.bak`, keeps every other setting (the file
-is re-indented), and if the file isn't valid JSON it stops and changes nothing:
+<details>
+<summary>Or let a script add it</summary>
+
+It keeps every other setting (the file is re-indented), saves the file as it was before the first run as
+`settings.json.bak`, and if the file isn't valid JSON it stops and changes nothing:
 
 ```sh
-cp ~/.claude/settings.json ~/.claude/settings.json.bak 2>/dev/null
 python3 - <<'EOF'
-import json, os, sys
+import json, os, shutil, sys
 path = os.path.expanduser("~/.claude/settings.json")
 text = open(path, encoding="utf8").read() if os.path.exists(path) else ""
 try:
     settings = json.loads(text) if text.strip() else {}
 except ValueError:
     sys.exit(path + " is not valid JSON, so nothing was changed")
+if text and not os.path.exists(path + ".bak"):
+    shutil.copy2(path, path + ".bak")
 settings.setdefault("env", {})["CLAUDE_CODE_FORCE_TERMINAL_IMAGES"] = "1"
 json.dump(settings, open(path, "w", encoding="utf8"), indent=2, ensure_ascii=False)
 print("Added CLAUDE_CODE_FORCE_TERMINAL_IMAGES to " + path)
 EOF
 ```
 
-Then restart Claude, and run `claude` as usual, inside herdr or straight in Ghostty. Until you do, she still dances in
-block characters, and the mod writes in the chat the line to add. To undo, delete the line from the `"env"` section.
-
-<details>
-<summary>For agents</summary>
-
-Under herdr (`TERM_PROGRAM=herdr`), real pictures need `env.CLAUDE_CODE_FORCE_TERMINAL_IMAGES = "1"` in
-`~/.claude/settings.json`; an alias or a mod setting the variable at runtime does not work.
+To put the old file back: `mv ~/.claude/settings.json.bak ~/.claude/settings.json`.
 
 </details>
 
+Then restart Claude, and run `claude` as usual, inside herdr or straight in Ghostty. Until you do, she still dances in
+block characters, and the mod writes in the chat the line to add. It has to be in `~/.claude/settings.json`: an alias,
+or a mod setting the variable while Claude runs, does not work. To undo, delete the line from the `"env"` section.
+
 ### tmux
 
-Pictures inside tmux need tmux 3.3 or later, and kitty 0.28 or later, Ghostty, or iTerm2 3.5 or later as the terminal
-outside it. Inside tmux, run:
+Inside tmux she is drawn with block characters. The mod tells the terminal by `TERM_PROGRAM` and `TERM`, and tmux
+sets its own (`tmux`, `tmux-256color`), so Ghostty and iTerm2 outside it go unseen. A tmux started from kitty keeps
+kitty's `KITTY_WINDOW_ID`, and there she should be a real picture, though nobody has tried it yet. That needs tmux
+3.3 or later and kitty 0.28 or later. Inside tmux, run:
 
 ```sh
 tmux set -g allow-passthrough on
@@ -181,9 +183,6 @@ arrow keys move between buttons, Enter picks one, and Esc (or `/dance` again, or
 | Walking | `Đi lại` | **on** (`có`); off (`đứng yên`): she dances in place |
 | Diff colours under the auto theme | `Theme auto` | **light** (`nền sáng`), dark (`nền tối`) |
 
-Below the menu she is shown at the chosen height, under a few lines about how she is drawn
-([what they say](#she-is-block-characters)).
-
 Quick commands, without opening the menu:
 
 | Type | Effect |
@@ -194,18 +193,40 @@ Quick commands, without opening the menu:
 
 Every setting is saved and used in all later sessions. Each change reloads the mod.
 
+### The lines under the menu
+
+Below the menu she is shown at the chosen height. Above her, after the line about keys, a line says how she is drawn
+in this terminal:
+
+| The line starts with | Meaning |
+|---|---|
+| `Terminal này vẽ ảnh thật` | This terminal draws pictures, so she is a real picture. It ends with a check: `Claude đã nhận ảnh của cô` (Claude accepted her picture), or `đang hỏi Claude…` (still asking Claude whether it sends pictures here). |
+| `Ảnh thật tắt` | Real pictures are off in the menu. |
+| `Terminal này không vẽ ảnh thật` | This terminal doesn't draw pictures ([which ones do](#picture-or-block-characters)). |
+| `Phiên chạy ngầm (claude --bg)` | A background session ([why](#in-a-background-session)). |
+| `Claude không vẽ ảnh ở đây` | Claude won't draw pictures here. The rest of the line says what to fix ([the fixes](#she-is-block-characters)). |
+
+When she is a real picture, the next line is Smoothness (`Độ mượt`). It fills in after she has walked once: how many
+frames a second were sent to Claude, how far apart the slowest 1% of frames were, and how long a frame took to make.
+The slowest 1% being 16 ms apart or less means smooth (`mượt`): every frame Claude draws has a new picture. Over 16 ms
+it says the machine is busy (`máy bận`): a reading, not an error, and nothing needs to be done. With walking off there
+is nothing to measure, and in block characters there is no Smoothness line.
+
 ## Where she shows up
 
-- To the right of a message, where enough lines in a row leave room for her ([how many](#3-see-her)).
-- In a diff when Claude edits a file, standing on the green or red background of the added and removed lines.
+- To the right of a message, where enough lines in a row leave room for her ([how&nbsp;many](#3-see-her)).
+- In a diff when Claude edits a file, standing on the green or red background of the added and removed lines. In
+  0.12.1, thin lines can cross her picture where the rows change colour (seen in Ghostty).
 - When a long line of text runs right under her, her stand rests on it.
 - When her spot scrolls off the screen, she moves to another spot that is in view.
 
 ## Light and dark themes
 
 The background behind her in a diff is made for both the light and the dark theme. Under the `auto` theme the mod
-can't tell whether the terminal's background is light or dark, so it assumes light. If your terminal is dark, set
-`Theme auto` to dark as in [step 3](#3-see-her), or switch Claude's theme to Dark (`/config`, the Theme row).
+can't tell whether the terminal's background is light or dark, so it assumes light. If your terminal is dark,
+install with `--config autoTheme=dark` ([step 1](#1-install-the-mod)), or set it later: in `/config`, Diff colours
+under the auto theme: dark; in `/dance`, `Theme auto`: `nền tối`. Or switch Claude's theme to Dark (`/config`, the
+Theme row).
 
 ## Troubleshooting
 
@@ -220,35 +241,19 @@ Check these in order:
 | She is hidden | in `/dance`, `Cô bé` is set to hide (`ẩn`) | `/dance on` |
 | She dances in diffs only | in `/dance`, `Nhảy ở` is set to `diff` | set it to `tin nhắn và diff` (all) |
 | No reply leaves enough room | short replies, no dancer | ask for a longer answer, or make her smaller: `/dance 6` |
-| The window is very narrow | fewer columns than her width plus 10 | widen the window, or `/dance 6` |
+| The window is very narrow | under 31 columns at height 12, under 21 at height 6 | widen the window, or `/dance 6` |
 | Claude Code is older than 2.1.332 | `claude --version` shows an older number | `claude update` |
 
 ### She is block characters
 
-Type `/dance`. Under the menu, after the line about keys, a line says how she is drawn in this terminal:
-
-| The line starts with | Meaning |
-|---|---|
-| `Terminal này vẽ ảnh thật` | This terminal draws pictures, so she is a real picture. It ends with a check: `Claude đã nhận ảnh của cô` (Claude accepted her picture), or `đang hỏi Claude…` (still asking Claude whether it sends pictures here). |
-| `Ảnh thật tắt` | Real pictures are off in the menu. |
-| `Terminal này không vẽ ảnh thật` | This terminal doesn't draw pictures ([which ones do](#picture-or-block-characters)). |
-| `Phiên chạy ngầm (claude --bg)` | A background session ([why](#in-a-background-session)). |
-| `Claude không vẽ ảnh ở đây` | Claude won't draw pictures here. The rest of the line says what to fix (below). |
-
-When Claude won't draw pictures, the mod also writes one line in the chat, starting with `kami-dance`, and the same
-fix ends the menu's line:
+Type `/dance`: the line under the menu says why ([what each says](#the-lines-under-the-menu)). When Claude won't draw
+pictures, the mod also writes one line in the chat, starting with `kami-dance`, and the same fix ends the menu's line:
 
 | The fix starts with | Meaning |
 |---|---|
 | `Claude chưa nhận ra herdr vẽ được ảnh` | In herdr: add the setting in [herdr](#herdr), then restart Claude. |
 | `Trong tmux` | In tmux: the two settings in [tmux](#tmux). |
 | `Claude trả lời:` | Claude's own reason follows, quoted. |
-
-When she is a real picture, the next line is Smoothness (`Độ mượt`). It fills in after she has walked once: how many
-frames a second were sent to Claude, how far apart the slowest 1% of frames were, and how long a frame took to make.
-The slowest 1% being 16 ms apart or less means smooth (`mượt`): every frame Claude draws has a new picture. Over 16 ms
-it says the machine is busy (`máy bận`): a reading, not an error, and nothing needs to be done. With walking off there
-is nothing to measure, and in block characters there is no Smoothness line.
 
 #### In a background session
 
@@ -297,17 +302,19 @@ If you added `CLAUDE_CODE_FORCE_TERMINAL_IMAGES` for [herdr](#herdr), delete it 
 
 ## For mod developers
 
-### How she reaches 60 frames a second
+### Her 60 frames a second
 
-1. Ahead of time, her 418 drawings are sharpened to twice the pixels and filled out to 2090 frames, then packed into
-   picture rows, compressed and checksummed (`assets/rows`). No byte of her picture is read while she runs: from
-   2.1.339 Claude runs a mod's code with no JIT, and a frame is still made in about 1 ms.
+1. Ahead of time, her 418 drawings are sharpened to twice the pixels and filled out to 2090 frames, and
+   `tools/rows.py` deflates each row of each frame on its own and stores its checksums (`assets/rows`). The hooks
+   runtime has no compressor, and from 2.1.339 Claude runs a mod's code with no JIT, so nothing may loop over her
+   bytes while she runs.
 2. `hooks/register.tsx` finds her spots in Claude's layout (empty room beside a message, the rows of a diff) and walks
-   her (`hooks/walk.ts`).
-3. `hooks/pulse.tsx` draws nothing: it tells the mod about each of Claude's frames, so the mod sends the next picture
+   her (`hooks/walk.ts`). `$.ui.blit` hands Claude her picture for a spot.
+3. `hooks/pulse.tsx` draws nothing: on each of Claude's frames it calls `surface.post`, so the mod sends the next picture
    in step with them. The mod's own clock would not do: each of its ticks goes through Claude's main thread, and on
    a macOS VM a tick took 11 ms or more.
-4. `hooks/canvas.ts` makes each frame's PNG from the packed rows.
+4. `hooks/canvas.ts` makes each frame's PNG by splicing those rows, each in an IDAT chunk of its own with its stored
+   CRC, between runs of clear pixels: a frame takes about 1 ms.
 5. `tools/smoke.py` and `tools/meter.py` measure it, and CI fails below 58 frames a second. The limit left is
    Claude's own: once a second Claude collects garbage (8 to 30 ms on the test machines), and no frame is sent during
    that time. Sending a 1x1 picture instead of hers is late in exactly the same way, so making her picture smaller
@@ -331,8 +338,8 @@ If you added `CLAUDE_CODE_FORCE_TERMINAL_IMAGES` for [herdr](#herdr), delete it 
 <summary><b>How the 2090 frames were made, and how to make them again</b></summary>
 
 Each source frame was sharpened to twice the pixels (Real-CUGAN), and frames were drawn between each two, 2090 in all,
-so she dances at 60. A drawing stands up to two frames off every fifth (`assets/times.json`: drawing k's frame), so a
-fast pair gets more in-betweens and a slow one fewer (3 to 8 frames a pair), and within a pair her steps ease toward
+so she dances at 60. Drawing k would sit at frame 5k; `assets/times.json` moves each by up to two frames, so a fast
+pair gets more in-betweens and a slow one fewer (3 to 8 frames a pair), and within a pair her steps ease toward
 the next pair's speed. RIFE draws the in-betweens, except on the six turns (pairs 107 to 109, 124, 196, 290), where
 it dissolves one pose into the next: there ToonCrafter draws them.
 
