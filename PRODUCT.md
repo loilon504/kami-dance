@@ -65,9 +65,10 @@ fails below 58 frames a second.
   messages only, diffs only); walking on/off; diff colours under the auto theme (light/dark). Quick commands:
   `/dance on`, `/dance off`, `/dance 12`, `/dance on 12`.
 - Terminal surface: monospaced cells, `Box`/`Text` layout, foreground and background colours, bold and dim; no
-  pointer. Her spots need empty room (13 rows at height 12, one more for the stand).
+  pointer. Her spots need empty room (13 rows at height 12: 12 for her, 1 for the stand).
 - README surface: GitHub-flavoured Markdown as GitHub renders it (no custom CSS). The demo is an animated WebP
-  (`docs/demo.webp`) because a GIF plays 50 frames a second at most.
+  (`docs/demo.webp`) because a GIF plays 50 frames a second at most. GitHub keeps `<picture>` with `<source media>`,
+  so a still serves reduced motion and a crop serves screens 600 px wide or less.
 - Report pages: single self-contained HTML files (fonts embedded), as in
   `../kami-dance-report/kami-dance-0.9.html`.
 - Limit left: Claude collects garbage once a second (8 to 30 ms on the test machines) and no frame is sent then; a
@@ -75,21 +76,27 @@ fails below 58 frames a second.
 - Terminology: "real picture" (`Ảnh thật`) versus "block characters" / "sextant"; "stand"; "spot"; "diff".
 - Decided, not yet built: the menu's language follows the user's language, English by default and Vietnamese when the
   user's language is Vietnamese. Today the labels are Vietnamese only and the README glosses each one. How the mod
-  learns the user's language is open.
+  learns the user's language is open. The same six settings are in `/config` in English (`plugin.json` titles), and
+  the README names each by both.
 
 ## Brand Commitments
 
 - Name `kami-dance`; author `loilon504`; a mod for Claude Code.
 - Fan work: pages say plainly that kami-dance is a non-commercial fan work, and credit the creators of
-  "Shukusei!! Loli Kami Requiem". The owner supplies the creators' names and links; never invent them, and never
-  imply an official tie to the video's creators or to Anthropic.
+  "Shukusei!! Loli Kami Requiem". Names and links come from the video's own credits (the YouTube description of
+  `Ci_zad39Uhw`, as the README's Credits list them); never invent them, and never imply an official tie to the
+  video's creators or to Anthropic.
 - Voice seen in the README and menu (recorded from the repo, not yet confirmed as binding): plain words, short
   sentences, and numbers given with the conditions they were measured under (terminal, versions, height, theme).
 
 ## Evidence on Hand
 
 - `docs/demo.webp`: a real Ghostty 1.4.0 window on Linux (Wayland), kami-dance 0.12.0, Claude Code 2.1.337, height 12,
-  dark theme, filmed at 60 frames a second.
+  dark theme, filmed at 60 frames a second; she walks beside a reply. `docs/demo-still.webp` (a frame of it) and
+  `docs/demo-phone.webp` (her corner) come from the same film.
+- `docs/blocks.webp`: her in block characters, Ghostty 1.4.0 with Real pictures off, kami-dance 0.12.0, Claude Code
+  2.1.345, height 12.
+- The MV creators' names and links, from the video's own credits (README, Credits).
 - `assets/png` (418 source frames), `assets/rows` (packed frames, 1x 168 x 192 and 2x 336 x 384), `assets/sprites`
   (block-character drawings), `assets/times.json`.
 - Measurement tools and CI: `tools/smoke.py`, `tools/meter.py`, `tools/smoothness.py`, `.github/workflows/ci.yml`
@@ -97,8 +104,9 @@ fails below 58 frames a second.
 - `../kami-dance-report/kami-dance-0.9.html`: a Vietnamese report on 0.9.0 on a laptop (CPU and frame measurements).
 - `docs/mac-checklist.md`: the Mac test checklist; its results table is still empty.
 
-Absent, and not to be fabricated: macOS measurements, the MV creators' names and links, a LICENSE file, install or
-star counts, user quotes or testimonials.
+Absent, and not to be fabricated: macOS measurements, a recording of her on a diff (filmed on 0.12.1, but thin
+lines cross her where the diff's rows change colour), a LICENSE file, install or star counts, user quotes or
+testimonials.
 
 ## Product Principles
 
