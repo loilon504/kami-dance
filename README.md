@@ -7,6 +7,7 @@ fan work.
 
 <p align="center">
   <picture>
+    <source media="(prefers-reduced-motion: reduce) and (max-width: 600px)" srcset="docs/demo-phone-still.webp">
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/demo-still.webp">
     <source media="(max-width: 600px)" srcset="docs/demo-phone.webp">
     <img src="docs/demo.webp" alt="kami-dance in a Claude Code session: the girl dances at 60 frames a second and walks beside Claude's reply, and scrolls with the text" width="900">
@@ -16,16 +17,21 @@ fan work.
 <p align="center"><sub>She walks beside a reply in a real Ghostty 1.4.0 window on Linux · kami-dance 0.12.0 ·
 Claude Code 2.1.337 · height 12 · dark theme · filmed at 60 frames a second</sub></p>
 
+<p align="center"><a href="#install">Install in three steps</a> · Claude Code 2.1.332 or later, in fullscreen mode ·
+about 860 MB of disk</p>
+
 ## Picture or block characters
 
 In a terminal that can draw pictures she is a real picture at 60 frames a second, a new one each time Claude redraws
 the screen. The music video has 12 drawings a second; the frames between them were made ahead of time
-([how](#her-60-frames-a-second)). Every other terminal draws her with block characters, at the video's 12
-drawings a&nbsp;second:
+([how the frames were made](#her-60-frames-a-second)). Measured with kami-dance 0.13.0 and Claude Code 2.1.345 on a
+Linux laptop (Intel i7-1355U), at height 12, by recording what reaches the terminal (`tools/smoke.py`): while she
+walks, 63.9 frames a second, the slowest 1% of them 16.8 ms apart, using 0.29 of a CPU core. Every other terminal
+draws her with block characters, at the video's 12 drawings a&nbsp;second:
 
 | Terminal | She is drawn as |
 |---|---|
-| [Ghostty, kitty](#ghostty-and-kitty) | a real picture |
+| [Ghostty, kitty](#ghostty-and-kitty) | a real picture (filmed in Ghostty on Linux; on a Mac expected, not yet tested) |
 | [iTerm2](#iterm2) 3.5 or later (macOS) | a real picture, expected but not yet tested |
 | [herdr](#herdr) | a real picture, after one setting |
 | Inside [tmux](#tmux) | from kitty, Ghostty or iTerm2, a real picture after two tmux settings, expected but not yet tested |
@@ -34,8 +40,8 @@ drawings a&nbsp;second:
 
 <p align="center">
   <picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/demo-phone-still.webp">
-    <img src="docs/demo-phone.webp" alt="She dances as a real picture beside the end of Claude's reply" width="400">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/picture-phone-still.webp">
+    <img src="docs/picture-phone.webp" alt="She dances as a real picture beside the end of Claude's reply" width="400">
   </picture>
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/blocks-still.webp">
@@ -43,7 +49,7 @@ drawings a&nbsp;second:
   </picture>
 </p>
 
-<p align="center"><sub>The same spot as a real picture (Claude Code 2.1.337) and in block characters, with Real pictures
+<p align="center"><sub>The same spot as a real picture (Claude Code 2.1.337) and in block characters, with Pictures
 off (Claude Code 2.1.345). Both in Ghostty 1.4.0, kami-dance 0.12.0, height 12. How the blocks look depends on the
 terminal's font.</sub></p>
 
@@ -51,8 +57,8 @@ terminal's font.</sub></p>
 
 - Claude Code 2.1.332 or later (CI tests 2.1.345). `claude update` gets the latest.
 - Claude Code's fullscreen mode ([step 2](#2-turn-on-fullscreen) turns it on).
-- About 860 MB of disk for her 2090 pictures (a 275 MB download), also where she is drawn with block characters.
-  Uninstalling frees it ([how](#update-and-uninstall)).
+- About 860 MB of disk for her 2090 pictures (a 275 MB download), even in terminals that only draw her with block
+  characters. Uninstalling frees it ([how to uninstall](#update-and-uninstall)).
 
 ## Install
 
@@ -61,16 +67,25 @@ so the commands say `plugin`.
 
 ### 1. Install the mod
 
-The line below is for a terminal with a dark background, as Ghostty, kitty, iTerm2 and Windows Terminal start with.
-On a light background, leave out `--config autoTheme=dark`.
-
 ```sh
 claude update
-claude plugin install kami-dance --marketplace loilon504/kami-dance --config size=12 --config autoTheme=dark
+claude plugin marketplace add loilon504/kami-dance
 ```
 
-If asked `Add marketplace?`, type `y`. `size=12` makes her 12 rows tall (4 without it), and `autoTheme=dark` makes the
-cells around her in a diff dark ([why](#themes)).
+Then the line for your terminal's background. Dark, as Ghostty, kitty, iTerm2 and Windows Terminal start with:
+
+```sh
+claude plugin install kami-dance@kami-dance --config size=12 --config autoTheme=dark
+```
+
+Light:
+
+```sh
+claude plugin install kami-dance@kami-dance --config size=12
+```
+
+`size=12` makes her 12 rows tall (4 without it), and `autoTheme=dark` makes the cells around her in a diff dark
+([why a diff needs it](#themes)).
 
 ### 2. Turn on fullscreen
 
@@ -155,7 +170,13 @@ or a mod setting the variable while Claude runs, does not work. To undo, delete 
 
 Inside tmux, Claude Code draws pictures only where tmux passes them on to the terminal outside it: kitty 0.28 or
 later, Ghostty, or iTerm2 3.5 or later, with tmux 3.3 or later. That list is Claude Code 2.1.345's own; nobody has
-tried her this way yet. Inside tmux,&nbsp;run:
+tried her this way yet. First note what the two settings are now, to put them back later:
+
+```sh
+tmux show -g allow-passthrough focus-events
+```
+
+Then, inside tmux,&nbsp;run:
 
 ```sh
 tmux set -g allow-passthrough on
@@ -169,8 +190,8 @@ set -g allow-passthrough on
 set -g focus-events on
 ```
 
-Until then she is block characters, and the mod writes Claude Code's reason and these steps in the chat. To undo, run
-the same two `tmux set -g` commands with `off`, and delete the lines from `~/.tmux.conf`.
+Until then she is block characters, and the mod writes Claude Code's reason and these steps in the chat. To undo, set
+the two back to the values you noted with `tmux set -g`, and delete the lines from `~/.tmux.conf`.
 
 ### Windows Terminal
 
@@ -182,19 +203,52 @@ Font face to Cascadia Mono. Still boxes? Your Cascadia is older: install the cur
 
 ## Usage
 
-The same six settings are in `/config` and in the `/dance` menu, which uses shorter names. In the menu, Tab or the
-arrow keys move between buttons, Enter picks one, and Esc (or `/dance` again, or the `close` button) closes it. The
-menu and the mod's notes are in English, or in Vietnamese when Claude's Language setting is Vietnamese (with none set,
-when your locale is, as `LANG=vi_VN.UTF-8`).
+Type `/dance` to open her settings, and `/dance` again (or Esc, or `close`) to close them. Tab or the arrow keys move
+between buttons, and Enter picks one. In Claude Code 2.1.345, in a terminal that draws her with block characters, the
+menu opens beside the chat like this (her preview and two notes follow):
 
-| In `/config` | In the `/dance` menu | Choices | Default |
+```text
+Dancer
+  ● on  ○ off
+Height
+  [ − ] 4 rows [ + ]
+  (3 to 15)
+Pictures
+  ● auto  ○ off
+Dances in
+  ● all  ○ messages
+  ○ diffs
+Walking
+  ● on  ○ off
+Background
+  ● light  ○ dark
+
+[ close ]
+Tab or arrows: move between
+buttons · Enter: pick ·
+Esc: close
+
+This terminal (xterm)
+doesn't draw pictures: she
+is drawn in block
+characters (sextants).
+Ghostty, kitty, iTerm2 3.5
+and herdr draw her as a
+picture.
+```
+
+The menu and the mod's notes are in English, or in Vietnamese when Claude's Language setting is Vietnamese (with none
+set, when your locale is: `LC_ALL`, or else `LANG`, such as `vi_VN.UTF-8`). The same six settings are in `/config`,
+under longer names, with the same choices:
+
+| In the `/dance` menu | In `/config` | Choices | Default |
 |---|---|---|---|
-| Show the dancer | Dancer | on, off | on |
-| Dancer height (rows of text) | Height | 3 to 15 | 4; 12 with the install line |
-| Real pictures | Pictures | auto: where the terminal can draw them; off: always block characters, lighter on the machine | auto |
-| Where she dances | Dances in | messages and diffs; messages; diffs | messages and diffs |
+| Dancer | Show the dancer | on, off | on |
+| Height | Dancer height (rows of text) | 3 to 15 | 4; 12 with the install line |
+| Pictures | Real pictures | auto: a real picture where the terminal can draw one; off: always block characters, lighter on the machine | auto |
+| Dances in | Where she dances | all: messages and diffs; messages; diffs | all |
 | Walking | Walking | on; off: she dances in place | on |
-| Diff colours under the auto theme | Auto theme | light, dark | light; dark with the install line |
+| Background | Terminal background (for diffs under the auto theme) | light, dark | light; dark with the dark install line |
 
 Quick commands, without opening the menu:
 
@@ -210,27 +264,33 @@ Every setting is saved and used in all later sessions. Each change reloads the m
 ### Themes
 
 The background behind her in a diff is made for Claude's light and dark themes. Under the `auto` theme the mod can't
-tell whether the terminal's background is light or dark, so it goes by Diff colours under the auto theme (the install
-line sets dark). Under the colorblind-friendly and ANSI-only themes the mod doesn't know the diff's colours, so in a
+tell whether the terminal's background is light or dark, so it goes by the Background setting (the dark install line
+sets dark). Under the colorblind-friendly and ANSI-only themes the mod doesn't know the diff's colours, so in a
 diff she dances only beside the rows it leaves uncoloured.
 
 ### The lines under the menu
 
-Below the menu she is shown at the chosen height. Above her, after the line about keys, a line says how she is drawn
-in this terminal and why: a real picture (it ends with a check that Claude took it), real pictures off, a terminal
-that doesn't draw pictures ([which ones do](#picture-or-block-characters)), a background session
-([why](#in-a-background-session)), or Claude refusing pictures here, with what to fix
-([the fixes](#she-is-block-characters)).
+Under the keys, one line says how she is drawn here; then she is shown at the chosen height:
 
-When she is a real picture, the next line is Smoothness. It fills in after she has walked once: how many frames a
-second were sent to Claude, how far apart the slowest 1% of frames were, and how long a frame took to make. The
-slowest 1% being 16 ms apart or less means smooth: every frame Claude draws has a new picture. Over 16 ms it says the
-machine is busy: a reading, not an error, and nothing needs to be done. With walking off there is nothing to measure,
-and in block characters there is no Smoothness line.
+| The line starts with | It means | What to do |
+|---|---|---|
+| `This terminal draws pictures` | she is a real picture; it ends with a check that Claude took it | nothing |
+| `Inside tmux` | a real picture where tmux passes it on | if she is block characters, the [tmux settings](#tmux) |
+| `Pictures are forced on` | `CLAUDE_CODE_FORCE_TERMINAL_IMAGES` is set in a terminal the mod doesn't know | if she doesn't show, set Pictures to off |
+| `Pictures off` | you chose block characters | set Pictures to auto for a real picture |
+| `This terminal (…) doesn't draw pictures` | it names the terminal it saw | [terminals that draw pictures](#picture-or-block-characters) |
+| `Background session` | `claude --bg` | nothing: [why a background session can't](#in-a-background-session) |
+| `Claude doesn't draw pictures here` | Claude refused pictures; the fix follows | [the fixes](#she-is-block-characters) |
+| `Claude isn't in fullscreen mode` | she can't dance at all | type `/tui fullscreen` |
+
+Under her, when she is a real picture and has walked once, Smoothness: how many frames a second went to Claude, how
+far apart the slowest 1% were, and how long a frame took to make. 16 ms apart or less is smooth: every frame Claude
+draws has a new picture. More says the machine is busy, a reading, not an error. With walking off, with Reduce motion
+on (the menu says so instead), or in block characters there is no Smoothness.
 
 ## Where she shows up
 
-- To the right of a message, where enough lines in a row leave room for her ([how&nbsp;many](#3-see-her)).
+- To the right of a message, where enough lines in a row leave room for her ([how many&nbsp;lines](#3-see-her)).
 - In a diff when Claude edits a file, standing on the green or red background of the added and removed lines. Up to
   0.12.1, thin lines could cross her picture where the rows change colour (seen in Ghostty); 0.13.0 removes their
   cause, though it hasn't been filmed&nbsp;since.
@@ -246,30 +306,37 @@ Check these in order:
 | Cause | What you see | Fix |
 |---|---|---|
 | Claude isn't in fullscreen mode | for 8 seconds, once a session, a note: `kami-dance: she only dances in fullscreen mode…` | type `/tui fullscreen` |
+| Claude Code is older than 2.1.332 | `claude --version` shows an older number | `claude update` |
 | Claude wasn't restarted after installing or updating, or the mod is off | `/dance` is not a command | restart Claude. Still not? `claude plugin list` shows whether kami-dance is installed and enabled; `claude plugin enable kami-dance@kami-dance` turns it on |
-| She is hidden | in `/dance`, Dancer is set to `hidden` | `/dance on` |
-| She dances in diffs only | in `/dance`, Dances in is set to `diffs` | set it to `messages and diffs` |
+| She is hidden | in `/dance`, Dancer is set to `off` | `/dance on` |
+| She dances in diffs only | in `/dance`, Dances in is set to `diffs` | set it to `all` |
 | Claude's theme is colorblind-friendly or ANSI-only | no dancer on a diff's coloured rows | the [Themes](#themes) note |
 | No reply leaves enough room | short replies, no dancer | ask for a longer answer, or make her smaller: `/dance 6` |
-| The window is very narrow | under 31 columns at height 12, under 21 at height 6 | widen the window, or `/dance 6` |
-| Claude Code is older than 2.1.332 | `claude --version` shows an older number | `claude update` |
+| The window is very narrow | no dancer in a narrow window or split pane: under 31 columns at height 12, under 21 at height 6 | widen the window, or `/dance 6` |
 
 ### She is block characters
 
-Type `/dance`: the line under the menu says why ([what each says](#the-lines-under-the-menu)). When Claude won't draw
-pictures, the mod also writes one line in the chat, starting with `kami-dance`, and the same fix ends the menu's line:
+Type `/dance`: the line under the menu says why ([what each line under the menu says](#the-lines-under-the-menu)).
+When Claude won't draw pictures, the mod also writes one line in the chat, starting with `kami-dance:`, and the same
+fix ends the menu's line:
 
-| The fix starts with | Meaning |
+| The fix starts with | What to do |
 |---|---|
 | `Claude doesn't know yet that herdr draws pictures` | In herdr: add the setting in [herdr](#herdr), then restart Claude. |
 | `In tmux`, or `Claude says:` and mentions tmux | In tmux: the two settings in [tmux](#tmux). |
-| `Claude says:` | Claude's own reason follows, quoted. |
+| `In iTerm2` | Update iTerm2 to 3.5 or later, then restart Claude. |
+| `Claude says:` | Claude's own reason follows. If it doesn't say what to do, [open an issue](https://github.com/loilon504/kami-dance/issues) with that line and [the log](#still-stuck). |
 
 #### In a background session
 
 In a background session (`claude --bg`, watched with `claude attach`) she is drawn with block characters in every
 terminal: attaching to a background session (Claude Code 2.1.334) can join a picture halfway, and the picture's data
 would then show up in the chat as a line of random letters.
+
+### She stands still
+
+She dances in place and never walks: Walking is off in `/dance`. She holds one drawing and doesn't dance at all: Reduce
+motion is on in `/config`, and the `/dance` menu says so. Both are choices, not faults.
 
 ### Still stuck
 
@@ -284,6 +351,8 @@ KAMI_DANCE_LOG=/tmp/kami-dance.log claude
 # Windows PowerShell
 $env:KAMI_DANCE_LOG = "$env:TEMP\kami-dance.log"; claude
 ```
+
+In PowerShell the log stays on in that window until you close it or run `Remove-Item Env:KAMI_DANCE_LOG`.
 
 The log records the height loaded, whether each message and diff has a spot for her, where she is standing, each
 walk (`walk ...`), and how smooth it was (`pace ...`). If it doesn't explain it,
@@ -310,6 +379,8 @@ claude plugin marketplace remove kami-dance
 If you added `CLAUDE_CODE_FORCE_TERMINAL_IMAGES` for [herdr](#herdr), delete it from `~/.claude/settings.json`.
 
 ## For mod developers
+
+Reading the code is welcome; copying it waits for a license ([License](#license)).
 
 ### Her 60 frames a second
 
@@ -393,8 +464,9 @@ looser bar than what the menu calls smooth (16 ms), so CI fails only when frames
 second and kept as an animated WebP, because a GIF plays 50 frames a second at most.
 [`.claude/readme/make_demo.sh` in commit ded73e6](https://github.com/loilon504/kami-dance/tree/ded73e6/.claude/readme)
 films it again (its `notes.md` says how). `docs/demo-still.webp` (shown when the reader's system asks for reduced
-motion), `docs/demo-phone.webp` (shown on screens 600 px wide or less) and `docs/blocks.webp` come from
-[`.claude/readme-critique/make_media.sh` in commit 6f8afa6](https://github.com/loilon504/kami-dance/tree/6f8afa6/.claude/readme-critique).
+motion), `docs/demo-phone.webp` (shown on screens 600 px wide or less), `docs/picture-phone.webp`, `docs/blocks.webp`
+and their stills come from
+[`.claude/readme-critique/make_media.sh` in commit 71a5333](https://github.com/loilon504/kami-dance/tree/71a5333/.claude/readme-critique).
 
 ## License
 
