@@ -4,11 +4,14 @@ At 60 frames a second the mod sends the terminal a PNG of her whole walk with he
 compressor: it splices these rows, each deflated ahead and byte aligned (a full flush after each, so no row
 refers to another), between runs of clear pixels it writes itself. A row is filtered None or Sub only, which
 look at nothing above it, so any row can start a picture (a strip over a diff's coloured rows) and she can stand
-at any x: a clear column is added either side of her, so the pixels around her filter to zero.
+at any x: a clear column is added either side of her, so the pixels around her filter to zero. Each row goes in
+a PNG chunk of its own, and its checksums are stored here: the mod's code runs with no JIT, too slow to read every
+byte of a frame 60 times a second.
 
 One picture's rows (a stand file holds one):
-  "KDR1", width u16, height u16, then per row: filter u8, s1 u16, s2 u16, length u32
-  (s1, s2: the row's filtered bytes for adler32, sum and weighted sum mod 65521; length of its deflated bytes),
+  "KDR2", width u16, height u16, then per row: filter u8, s1 u16, s2 u16, length u32, crc u32
+  (s1, s2: the row's filtered bytes for adler32, sum and weighted sum mod 65521; length of its deflated bytes;
+  crc: crc32 of "IDAT" and its deflated bytes, the CRC of the row's own IDAT chunk),
   then every row's deflated bytes, in order. Little-endian.
 A pack holds a sixth of a second of the dance, PACK pictures in order, so the mod reads six small files a second, each
 under the 4 MiB a mod may read at once:
@@ -67,14 +70,14 @@ def sums(data: bytes) -> tuple[int, int]:
 
 def rows_file(rgba: np.ndarray, kinds: tuple[int, ...]) -> bytes:
     h, w = rgba.shape[:2]
-    head, body = [b"KDR1", struct.pack("<HH", w, h)], []
+    head, body = [b"KDR2", struct.pack("<HH", w, h)], []
     for y in range(h):
         raw = rgba[y].tobytes()
         kind = min(kinds, key=lambda k: len(deflated(filtered(raw, k))))
         data = filtered(raw, kind)
         packed = deflated(data)
         s1, s2 = sums(data)
-        head.append(struct.pack("<BHHI", kind, s1, s2, len(packed)))
+        head.append(struct.pack("<BHHII", kind, s1, s2, len(packed), zlib.crc32(b"IDAT" + packed)))
         body.append(packed)
     return b"".join(head + body)
 
