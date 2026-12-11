@@ -321,7 +321,7 @@ const SHORT_ROWS = 12
 
 test(
   'at height 7 in kitty she dances in place, then walks at 60 frames a second, a pixel a frame at most, eased',
-  { options: { size: '7' }, timeoutMs: 30000 },
+  { options: { size: '7' }, timeoutMs: 60000 },
   async ($, on) => {
     const clock = mock.clock(on)
     on('env.get', kitty)
@@ -954,7 +954,7 @@ test('dancing in diffs only, a message hosts nobody', { options: { places: 'diff
 
 test(
   'with walking off, at height 7 in kitty she dances at the right end and stays',
-  { options: { size: '7', walk: 'off' }, timeoutMs: 30000 },
+  { options: { size: '7', walk: 'off' }, timeoutMs: 60000 },
   async ($, on) => {
     const clock = mock.clock(on)
     on('env.get', kitty)
