@@ -189,8 +189,9 @@ walk (`walk ...`), and how smooth it was (`pace ...`).
   each of Claude's frames, so the mod sends the next picture in step with them (the mod's own clock runs slowly on
   macOS: each tick goes through Claude's main thread).
 - `hooks/canvas.ts`: makes a PNG for each frame (60 frames a second, dancing in place and walking) from picture rows
-  compressed ahead of time, so nothing is compressed while running. `hooks/walk.ts`: her steps speed up and then
-  slow down, never more than one pixel a frame.
+  compressed and checksummed ahead of time, so nothing is compressed, and no byte of her picture is read, while
+  running: Claude runs a mod's code with no JIT. `hooks/walk.ts`: her steps speed up and then slow down, never more
+  than one pixel a frame.
 - `assets/png`: the 418 source frames (the music video draws 12 pictures a second). Each was sharpened to twice the
   pixels (Real-CUGAN) and frames were drawn between each two, 2090 in all, so she dances at 60. A drawing stands up to
   two frames off every fifth (`assets/times.json`: drawing k's frame), so a fast pair gets more in-betweens and a slow

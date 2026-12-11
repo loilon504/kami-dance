@@ -25,7 +25,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     env:
-      CLAUDE_VERSION: 2.1.332
+      CLAUDE_VERSION: 2.1.345
       # Only a session is shown: nothing is asked of the model, any key does.
       ANTHROPIC_API_KEY: sk-ant-ci-not-a-real-key-0000000000
     steps:
