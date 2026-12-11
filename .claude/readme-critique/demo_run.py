@@ -125,8 +125,8 @@ def main() -> None:
     settings = {
         "tui": "fullscreen",
         "enabledPlugins": {"kami-dance@local-mods": False, "kami-dance@kami-dance": False},
-        "pluginConfigs": {name: {"options": {"size": size, **({"pictures": os.environ["KAMI_FILM_PICTURES"]}
-                                                         if os.environ.get("KAMI_FILM_PICTURES") else {})}}
+        # KAMI_FILM_OPTIONS: more of the mod's settings, as JSON, e.g. {"pictures": "off"}.
+        "pluginConfigs": {name: {"options": {"size": size, **json.loads(os.environ.get("KAMI_FILM_OPTIONS") or "{}")}}
                           for name in ("kami-dance@inline", "kami-dance")},
     }
     argv = [claude, "--resume", SESSION, "--permission-mode", "manual", "--plugin-dir", str(mod),

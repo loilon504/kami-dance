@@ -13,7 +13,7 @@ blocks="${2:-.claude/work/readme-critique/blocks}"
 # Her corner of the 1080 x 648 film: from the column where the reply's longest line breaks between words to just
 # left of the status glyph, from below the diff to above the input box.
 crop=430:336:450:236
-KAMI_FILM_PICTURES=off python3 -I "$here/film.py" . 12 "$blocks" 12
+KAMI_FILM_OPTIONS='{"pictures": "off"}' python3 -I "$here/film.py" . 12 "$blocks" 12
 python3 -I "$here/encode.py" "$blocks/film.mkv" 2.0 8.5 docs/blocks.webp --quality 90 --kmin 30 --kmax 60 --crop "$crop"
 python3 -I "$here/encode.py" "$demo" 3.5 4 docs/demo-phone.webp --quality 90 --kmin 30 --kmax 60 --crop "$crop"
 ffmpeg -v error -y -ss 9.5 -i "$demo" -frames:v 1 -c:v libwebp -quality 90 docs/demo-still.webp

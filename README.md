@@ -1,118 +1,188 @@
 # kami-dance
 
-The dancing girl from "Shukusei!! Loli Kami Requiem" lives in Claude Code's chat. She stands in the empty space to
-the right of messages, and on the green and red rows of a diff when Claude edits a file. She has a small stand, walks
-back and forth, and scrolls along with the text.
-
-As a real picture she dances at 60 frames a second, as often as Claude redraws the screen: the music video has 12
-drawings a second, and the frames between them were drawn in ahead of time. Drawn with block characters she dances
-at the music video's 12.
+The dancing girl from Shigure Ui's music video "Shukusei!! Loli Kami Requiem☆" lives in your Claude Code chat. She
+dances in the empty space to the right of Claude's replies and on the green and red rows of a diff, walks back and
+forth on a small stand, and scrolls with the text. kami-dance is a mod for Claude Code: an unofficial, non-commercial
+fan work.
 
 <p align="center">
-  <img src="docs/demo.webp" alt="kami-dance in a Claude Code session: the girl dances at 60 frames a second and walks beside Claude's reply, and scrolls with the text" width="900">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/demo-still.webp">
+    <source media="(max-width: 600px)" srcset="docs/demo-phone.webp">
+    <img src="docs/demo.webp" alt="kami-dance in a Claude Code session: the girl dances at 60 frames a second and walks beside Claude's reply, and scrolls with the text" width="900">
+  </picture>
 </p>
 
-<p align="center"><sub>Filmed in Ghostty 1.4.0 on Linux (Wayland), kami-dance 0.12.0, Claude Code 2.1.337, height 12,
-dark theme: 60 frames a second, as Ghostty showed them.</sub></p>
+<p align="center"><sub>She walks beside a reply in a real Ghostty 1.4.0 window on Linux · kami-dance 0.12.0 ·
+Claude Code 2.1.337 · height 12 · dark theme · 60 frames a second</sub></p>
 
-- Ghostty and kitty: she is a real picture.
-- herdr: she is a real picture after one setting (see the box below).
-- Other terminals (Windows Terminal, ...): she is drawn with block characters.
-- A background session (`claude --bg`, watched with `claude attach`): she is drawn with block characters in every
-  terminal, because attaching to a background session (Claude Code 2.1.334) can join a picture halfway, and the
-  picture's data would then show up in the chat as a line of random letters.
+## Picture or block characters
 
-> [!IMPORTANT]
-> **Using herdr?** Claude Code doesn't know yet that herdr can draw pictures, so it won't draw them there unless
-> you turn them on. Turn them on once, for every session, in `~/.claude/settings.json`:
->
-> ```json
-> { "env": { "CLAUDE_CODE_FORCE_TERMINAL_IMAGES": "1" } }
-> ```
->
-> (If the file already has an `"env"` section, add the line `"CLAUDE_CODE_FORCE_TERMINAL_IMAGES": "1"` to it.) Then
-> restart Claude. Until you do, she still dances, drawn with block characters, and the mod writes the exact line to
-> add in the chat. Reported to Claude Code as
-> [anthropics/claude-code#112311](https://github.com/anthropics/claude-code/issues/112311).
->
-> For agents: under herdr (`TERM_PROGRAM=herdr`), real pictures need `env.CLAUDE_CODE_FORCE_TERMINAL_IMAGES = "1"`
-> in `~/.claude/settings.json`; an alias or a mod setting the variable at runtime does not work.
+In a terminal that can draw pictures she is a real picture at 60 frames a second, a new one each time Claude redraws
+the screen. The music video has 12 drawings a second; the frames between them were made ahead of time
+([how](#how-she-reaches-60-frames-a-second)). Every other terminal draws her with block characters, at the video's 12
+drawings a second:
+
+| Terminal | She is drawn as |
+|---|---|
+| [Ghostty, kitty](#ghostty-and-kitty) | a real picture |
+| [iTerm2](#iterm2) 3.5 or later (macOS) | a real picture, expected but not yet tested |
+| [herdr](#herdr) | a real picture, after one setting |
+| Inside [tmux](#tmux) | as in the terminal outside it, after two settings |
+| [Windows Terminal](#windows-terminal), GNOME Terminal, VS Code and the rest | block characters |
+| A [background session](#in-a-background-session) (`claude --bg`), in any terminal | block characters |
+
+<p align="center">
+  <img src="docs/blocks.webp" alt="The same session in block characters: a blockier version of the girl dancing beside the end of Claude's reply" width="430">
+</p>
+
+<p align="center"><sub>Block characters: Ghostty 1.4.0 with Real pictures off · kami-dance 0.12.0 · Claude Code 2.1.345 ·
+height 12. How the blocks look depends on the terminal's font.</sub></p>
 
 ## Requirements
 
-- The latest Claude Code CLI.
-- Claude Code's fullscreen mode (step 2 below turns it on).
-- About 830 MB of disk. Her 2090 pictures, at two sizes, take 270 MB, and Claude keeps two copies: the marketplace's
-  (550 MB with its git data) and the installed one (284 MB). Installing downloads about 270 MB.
+- Claude Code 2.1.332 or later (CI tests 2.1.345). `claude update` gets the latest.
+- Claude Code's fullscreen mode ([step 2](#2-turn-on-fullscreen) turns it on).
+- About 860 MB of disk. Nearly all of it is her 2090 pictures, and Claude keeps two copies of the mod: the installed
+  one (293 MB) and the marketplace's, which it installs from (567 MB with its git data). Installing downloads about
+  275 MB. Every install gets the pictures, also where she is drawn with block characters.
 
-## Install on Linux (Ghostty + herdr)
+## Install
 
-**1. Install the mod.** Paste into a terminal:
+The same commands on Linux, macOS and Windows (PowerShell or Windows Terminal). Claude Code installs mods as plugins,
+so the commands say `plugin`.
+
+### 1. Install the mod
 
 ```sh
 claude update
-claude plugin install kami-dance --marketplace loilon504/kami-dance --scope user --config size=12
+claude plugin install kami-dance --marketplace loilon504/kami-dance --config size=12
 ```
 
 If asked `Add marketplace?`, type `y`.
 
-**2. Turn on fullscreen.** Start `claude` and type (once is enough):
+### 2. Turn on fullscreen
+
+Start `claude` and type:
 
 ```
 /tui fullscreen
 ```
 
-**3. Turn on real pictures in herdr.** herdr can draw pictures, but Claude doesn't know it yet, so they have to be
-turned on once. Paste into a terminal (this adds `CLAUDE_CODE_FORCE_TERMINAL_IMAGES` to the `env` section of
-`~/.claude/settings.json` and leaves the rest as it is):
+Claude restarts and resumes your session, and stays in fullscreen from then on. `/tui classic` goes back.
+
+### 3. See her
+
+Ask Claude for something with a long answer, for example `list 20 steps to make a pot of tea, one per line`. She
+appears to the right of the reply where 13 lines in a row are short enough to leave room for her: 12 for her at
+height 12, and 1 for her stand. The smaller she is, the more often she fits: type `/dance 6` to make her 6 rows tall.
+
+If your terminal is dark and Claude's theme is `auto` (see `/config`, the Theme row), type `/dance` and set
+`Theme auto` to dark (`nền tối`), so the cells around her in a diff match it ([why](#light-and-dark-themes)).
+
+If she doesn't appear, see [She doesn't appear](#she-doesnt-appear).
+
+## Notes for your terminal
+
+### Ghostty and kitty
+
+Nothing more to do. Moving pictures need a graphics card: Ghostty without one (for example under WSL) uses a lot of
+CPU. There, type `/dance` and set "Real pictures" to off (`Ảnh thật: tắt`) so she is drawn with block characters, or
+hide her with `/dance off`.
+
+### iTerm2
+
+iTerm2 3.5 or later should draw her as a real picture, and so should Ghostty and kitty on a Mac, but none of them has
+been tried on a Mac yet ([the checklist for it](docs/mac-checklist.md), in Vietnamese). The commands are the same as
+on Linux. Type `/dance`: the line under the menu says what Claude does in your terminal.
+
+### herdr
+
+herdr can draw pictures, but Claude Code doesn't know it yet ([anthropics/claude-code#112311](https://github.com/anthropics/claude-code/issues/112311)),
+so it won't draw them there until you turn them on, once, in `~/.claude/settings.json`. Skip this if you don't use
+herdr: the setting tells Claude to send pictures in every terminal without checking whether it can draw them, so in
+one that can't (VS Code, GNOME Terminal) you may see nothing where she should be. If that happens, delete the line
+again, or set Real pictures to off (`Ảnh thật: tắt`).
+
+By hand: add `"CLAUDE_CODE_FORCE_TERMINAL_IMAGES": "1"` to the file's `"env"` section, with a comma between it and the
+line before. With no `"env"` section, add `"env": { "CLAUDE_CODE_FORCE_TERMINAL_IMAGES": "1" }` at the top level. With
+no file, or an empty one, the whole file is:
+
+```json
+{ "env": { "CLAUDE_CODE_FORCE_TERMINAL_IMAGES": "1" } }
+```
+
+Or paste this into a terminal. It saves a copy of the file as `settings.json.bak`, keeps every other setting (the file
+is re-indented), and if the file isn't valid JSON it stops and changes nothing:
 
 ```sh
-python3 -c 'import json,os;p=os.path.expanduser("~/.claude/settings.json");s=json.load(open(p,encoding="utf8")) if os.path.exists(p) else {};s.setdefault("env",{})["CLAUDE_CODE_FORCE_TERMINAL_IMAGES"]="1";json.dump(s,open(p,"w",encoding="utf8"),indent=2,ensure_ascii=False)'
+cp ~/.claude/settings.json ~/.claude/settings.json.bak 2>/dev/null
+python3 - <<'EOF'
+import json, os, sys
+path = os.path.expanduser("~/.claude/settings.json")
+text = open(path, encoding="utf8").read() if os.path.exists(path) else ""
+try:
+    settings = json.loads(text) if text.strip() else {}
+except ValueError:
+    sys.exit(path + " is not valid JSON, so nothing was changed")
+settings.setdefault("env", {})["CLAUDE_CODE_FORCE_TERMINAL_IMAGES"] = "1"
+json.dump(settings, open(path, "w", encoding="utf8"), indent=2, ensure_ascii=False)
+print("Added CLAUDE_CODE_FORCE_TERMINAL_IMAGES to " + path)
+EOF
 ```
 
-Then restart Claude and run `claude` as usual, inside herdr or straight in Ghostty. If you have a `claude-kami` alias
-from an older version, you can delete it.
+Then restart Claude, and run `claude` as usual, inside herdr or straight in Ghostty. Until you do, she still dances in
+block characters, and the mod writes in the chat the line to add. To undo, delete the line from the `"env"` section.
 
-Moving pictures need a graphics card. Ghostty without one (for example under WSL) uses a lot of CPU: in that case
-type `/dance` and set "Real pictures" to off (`Ảnh thật: tắt`) so she is drawn with block characters, or hide her
-with `/dance off`.
+<details>
+<summary>For agents</summary>
 
-## Install on Windows (Claude Code CLI)
+Under herdr (`TERM_PROGRAM=herdr`), real pictures need `env.CLAUDE_CODE_FORCE_TERMINAL_IMAGES = "1"` in
+`~/.claude/settings.json`; an alias or a mod setting the variable at runtime does not work.
 
-**1. Install the mod.** Paste into PowerShell or Windows Terminal:
+</details>
 
-```powershell
-claude update
-claude plugin install kami-dance --marketplace loilon504/kami-dance --scope user --config size=12
+### tmux
+
+Pictures inside tmux need tmux 3.3 or later, and kitty 0.28 or later, Ghostty, or iTerm2 3.5 or later as the terminal
+outside it. Inside tmux, run:
+
+```sh
+tmux set -g allow-passthrough on
+tmux set -g focus-events on
 ```
 
-If asked `Add marketplace?`, type `y`.
-
-**2. Turn on fullscreen.** Start `claude` and type (once is enough):
+Then detach and attach tmux again, and restart Claude. To keep the two settings, add them to `~/.tmux.conf`:
 
 ```
-/tui fullscreen
+set -g allow-passthrough on
+set -g focus-events on
 ```
 
-Windows Terminal draws her with sextant block characters (each text cell split into six dots). If you see boxes or
-question marks instead of her, your font lacks those characters: switch to a font that has them, or hide her with
-`/dance off`.
+### Windows Terminal
+
+She is drawn with sextant block characters (each text cell split into six dots). Cascadia Mono, the font that comes
+with Windows Terminal, has had all 60 of them since its April 2024 release (2404.23). If you see boxes or question
+marks instead of her, your font lacks them: in Windows Terminal's Settings, under Profiles, Defaults, Appearance, set
+Font face to Cascadia Mono. Still boxes? Your Cascadia is older: install the current one from
+[its releases](https://github.com/microsoft/cascadia-code/releases). Or hide her with `/dance off`.
 
 ## Usage
 
-Type `/dance` to open the settings menu. Tab or the arrow keys move between buttons, Enter picks one, Esc (or `/dance`
-again) closes the menu. The menu's labels are in Vietnamese; the table gives each one.
+The same six settings are in `/config` in English, and in the `/dance` menu in Vietnamese. In the menu, Tab or the
+arrow keys move between buttons, Enter picks one, and Esc (or `/dance` again, or the `đóng` button) closes it.
 
-| Row (label in the menu) | Choices |
-|---|---|
-| Dancer (`Cô bé`) | show, hide |
-| Height (`Cao`) | `−` `+`, from 3 to 15 rows |
-| Real pictures (`Ảnh thật`) | when the terminal can draw them (kitty, Ghostty, herdr; never in a background session), or off: always sextant block characters, lighter on the machine |
-| Where she dances (`Nhảy ở`) | messages and diffs, messages only, diffs only |
-| Walking (`Đi lại`) | on, or off: she dances in place |
-| Auto theme (`Theme auto`) | light background, dark background (see "Light and dark themes" below) |
+| In `/config` | In `/dance` | Choices: `/config` value (`/dance` label), default in bold |
+|---|---|---|
+| Show the dancer | `Cô bé` | **on** (`hiện`), off (`ẩn`) |
+| Dancer height (rows of text) | `Cao` | 3 to 15 (`12 dòng`: 12 rows), with `−` and `+`; **4**, but the install line in [step 1](#1-install-the-mod) sets 12 |
+| Real pictures | `Ảnh thật` | **auto** (`khi terminal vẽ được`): where the terminal can draw them; off (`tắt`): always block characters, lighter on the machine |
+| Where she dances | `Nhảy ở` | **all** (`tin nhắn và diff`): messages and diffs; messages (`tin nhắn`); diffs (`diff`) |
+| Walking | `Đi lại` | **on** (`có`); off (`đứng yên`): she dances in place |
+| Diff colours under the auto theme | `Theme auto` | **light** (`nền sáng`), dark (`nền tối`) |
 
-Below the menu she is shown at the chosen height.
+Below the menu she is shown at the chosen height, under a few lines about how she is drawn
+([what they say](#she-is-block-characters)).
 
 Quick commands, without opening the menu:
 
@@ -122,12 +192,11 @@ Quick commands, without opening the menu:
 | `/dance 12` | 12 rows tall (3 to 15) |
 | `/dance on 12` | both |
 
-Every setting is saved and used in all later sessions (they are also in `/config`). Each change reloads the mod.
+Every setting is saved and used in all later sessions. Each change reloads the mod.
 
 ## Where she shows up
 
-- To the right of a message, where the empty space is tall enough: at height 12 she needs 13 empty rows (one more for
-  her stand). The smaller she is, the more often she fits.
+- To the right of a message, where enough lines in a row leave room for her ([how many](#3-see-her)).
 - In a diff when Claude edits a file, standing on the green or red background of the added and removed lines.
 - When a long line of text runs right under her, her stand rests on it.
 - When her spot scrolls off the screen, she moves to another spot that is in view.
@@ -135,36 +204,59 @@ Every setting is saved and used in all later sessions (they are also in `/config
 ## Light and dark themes
 
 The background behind her in a diff is made for both the light and the dark theme. Under the `auto` theme the mod
-can't tell whether the terminal's background is light or dark, so it assumes light. If your terminal is dark, type
-`/dance` and set "Auto theme" to dark background (`Theme auto: nền tối`), or switch Claude's theme to Dark (type
-`/config`, the Theme row).
+can't tell whether the terminal's background is light or dark, so it assumes light. If your terminal is dark, set
+`Theme auto` to dark as in [step 3](#3-see-her), or switch Claude's theme to Dark (`/config`, the Theme row).
 
-## Update and uninstall
+## Troubleshooting
 
-```sh
-claude plugin update kami-dance@kami-dance
-```
+### She doesn't appear
 
-Restart Claude after updating. To uninstall:
+Check these in order:
 
-```sh
-claude plugin uninstall kami-dance@kami-dance
-```
+| Cause | What you see | Fix |
+|---|---|---|
+| Claude isn't in fullscreen mode | for 8 seconds, once a session, a note: `kami-dance: cô bé chỉ nhảy ở chế độ toàn màn hình…` (she only dances in fullscreen) | type `/tui fullscreen` |
+| Claude wasn't restarted after installing or updating | `/dance` is not a command | restart Claude |
+| She is hidden | in `/dance`, `Cô bé` is set to hide (`ẩn`) | `/dance on` |
+| She dances in diffs only | in `/dance`, `Nhảy ở` is set to `diff` | set it to `tin nhắn và diff` (all) |
+| No reply leaves enough room | short replies, no dancer | ask for a longer answer, or make her smaller: `/dance 6` |
+| The window is very narrow | fewer columns than her width plus 10 | widen the window, or `/dance 6` |
+| Claude Code is older than 2.1.332 | `claude --version` shows an older number | `claude update` |
 
-## When she doesn't show up
+### She is block characters
 
-Type `/dance`. Below the settings menu are two lines:
+Type `/dance`. Under the menu, after the line about keys, a line says how she is drawn in this terminal:
 
-- **Check** (`Kiểm tra`): whether Claude accepts her pictures in this terminal, and if not, what to fix.
-- **Smoothness** (`Độ mượt`): after she has walked once, how many frames a second were sent to Claude, how far apart
-  the slowest 1% of frames were, and how long a frame took to make.
+| The line starts with | Meaning |
+|---|---|
+| `Terminal này vẽ ảnh thật` | This terminal draws pictures, so she is a real picture. It ends with a check: `Claude đã nhận ảnh của cô` (Claude accepted her picture), or `đang hỏi Claude…` (still asking Claude whether it sends pictures here). |
+| `Ảnh thật tắt` | Real pictures are off in the menu. |
+| `Terminal này không vẽ ảnh thật` | This terminal doesn't draw pictures ([which ones do](#picture-or-block-characters)). |
+| `Phiên chạy ngầm (claude --bg)` | A background session ([why](#in-a-background-session)). |
+| `Claude không vẽ ảnh ở đây` | Claude won't draw pictures here. The rest of the line says what to fix (below). |
 
-The slowest 1% of frames being 16 ms apart or less means smooth: every frame Claude draws has a new picture.
+When Claude won't draw pictures, the mod also writes one line in the chat, starting with `kami-dance`, and the same
+fix ends the menu's line:
 
-If the terminal can draw pictures but she is drawn with block characters, read the line the mod wrote in the chat
-(it starts with `kami-dance`): it says what to fix. In herdr that is the `env` line from the box at the top of this
-page; in tmux it is `set -g allow-passthrough on` and `set -g focus-events on` in `~/.tmux.conf`. In a background
-session (`claude --bg`) block characters are expected: the menu says so.
+| The fix starts with | Meaning |
+|---|---|
+| `Claude chưa nhận ra herdr vẽ được ảnh` | In herdr: add the setting in [herdr](#herdr), then restart Claude. |
+| `Trong tmux` | In tmux: the two settings in [tmux](#tmux). |
+| `Claude trả lời:` | Claude's own reason follows, quoted. |
+
+When she is a real picture, the next line is Smoothness (`Độ mượt`). It fills in after she has walked once: how many
+frames a second were sent to Claude, how far apart the slowest 1% of frames were, and how long a frame took to make.
+The slowest 1% being 16 ms apart or less means smooth (`mượt`): every frame Claude draws has a new picture. Over 16 ms
+it says the machine is busy (`máy bận`): a reading, not an error, and nothing needs to be done. With walking off there
+is nothing to measure, and in block characters there is no Smoothness line.
+
+#### In a background session
+
+In a background session (`claude --bg`, watched with `claude attach`) she is drawn with block characters in every
+terminal: attaching to a background session (Claude Code 2.1.334) can join a picture halfway, and the picture's data
+would then show up in the chat as a line of random letters.
+
+### Still stuck
 
 Start Claude with the mod's log turned on, then read that file:
 
@@ -179,47 +271,130 @@ $env:KAMI_DANCE_LOG = "$env:TEMP\kami-dance.log"; claude
 ```
 
 The log records the height loaded, whether each message and diff has a spot for her, where she is standing, each
-walk (`walk ...`), and how smooth it was (`pace ...`).
+walk (`walk ...`), and how smooth it was (`pace ...`). If it doesn't explain it,
+[open an issue](https://github.com/loilon504/kami-dance/issues) with your OS, terminal, Claude Code version
+(`claude --version`) and the log.
+
+## Update and uninstall
+
+Update, then restart Claude:
+
+```sh
+claude plugin update kami-dance@kami-dance
+```
+
+If you have a `claude-kami` alias from an older version, you can delete it.
+
+To hide her for a while, type `/dance off`; to turn the mod off without removing it, run
+`claude plugin disable kami-dance@kami-dance`. To uninstall, and free the marketplace's copy (about 570 MB) as well:
+
+```sh
+claude plugin uninstall kami-dance@kami-dance
+claude plugin marketplace remove kami-dance
+```
+
+If you added `CLAUDE_CODE_FORCE_TERMINAL_IMAGES` for [herdr](#herdr), delete it from `~/.claude/settings.json`.
 
 ## For mod developers
 
+### How she reaches 60 frames a second
+
+1. Ahead of time, her 418 drawings are sharpened to twice the pixels and filled out to 2090 frames, then packed into
+   picture rows, compressed and checksummed (`assets/rows`). No byte of her picture is read while she runs: from
+   2.1.339 Claude runs a mod's code with no JIT, and a frame is still made in about 1 ms.
+2. `hooks/register.tsx` finds her spots in Claude's layout (empty room beside a message, the rows of a diff) and walks
+   her (`hooks/walk.ts`).
+3. `hooks/pulse.tsx` draws nothing: it tells the mod about each of Claude's frames, so the mod sends the next picture
+   in step with them. The mod's own clock would not do: each of its ticks goes through Claude's main thread, and on
+   a macOS VM a tick took 11 ms or more.
+4. `hooks/canvas.ts` makes each frame's PNG from the packed rows.
+5. `tools/smoke.py` and `tools/meter.py` measure it, and CI fails below 58 frames a second. The limit left is
+   Claude's own: once a second Claude collects garbage (8 to 30 ms on the test machines), and no frame is sent during
+   that time. Sending a 1x1 picture instead of hers is late in exactly the same way, so making her picture smaller
+   doesn't help.
+
+### Files
+
 - `hooks/register.tsx`: finds her spots, walks her, and runs the `/dance` settings menu (each menu row is a
   `userConfig` entry in `.claude-plugin/plugin.json`).
-- `hooks/dancer.tsx`: draws her with block characters. `hooks/pulse.tsx`: draws nothing; it only tells the mod about
-  each of Claude's frames, so the mod sends the next picture in step with them (the mod's own clock runs slowly on
-  macOS: each tick goes through Claude's main thread).
+- `hooks/dancer.tsx`: draws her with block characters. `hooks/pulse.tsx`: Claude's frames, as above.
 - `hooks/canvas.ts`: makes a PNG for each frame (60 frames a second, dancing in place and walking) from picture rows
-  compressed and checksummed ahead of time, so nothing is compressed, and no byte of her picture is read, while
-  running: Claude runs a mod's code with no JIT. `hooks/walk.ts`: her steps speed up and then slow down, never more
-  than one pixel a frame.
-- `assets/png`: the 418 source frames (the music video draws 12 pictures a second). Each was sharpened to twice the
-  pixels (Real-CUGAN) and frames were drawn between each two, 2090 in all, so she dances at 60. A drawing stands up to
-  two frames off every fifth (`assets/times.json`: drawing k's frame), so a fast pair gets more in-betweens and a slow
-  one fewer (3 to 8 frames a pair), and within a pair her steps ease toward the next pair's speed. RIFE draws the
-  in-betweens, except on the six turns (pairs 107 to 109, 124, 196, 290), where it dissolves one pose into the next:
-  there ToonCrafter draws them. Every in-between is kept: where RIFE faded one drawing into the next (a blink),
-  `tools/deghost.py` puts that part back from the nearer drawing, so it changes once, mid-pair; `tools/crisp.py`
-  makes each in-between as crisp as the drawings; `tools/smoothness.py` (`--times assets/times.json`) fails the
-  build if a frame holds still, a fade is back, a pair's steps are uneven or the in-betweens go soft.
-  `assets/rows/1x` (168 x 192) and `assets/rows/2x` (336 x 384, used from height 9): those frames' rows in packs of
-  ten, and her stand at each height. `bash tools/pictures.sh <realcugan dir> <rife dir> <work dir> assets/rows`
-  builds them from `assets/png` with RIFE alone, drawing k at frame 5k (0.11's frames). 0.12's were made with the
-  scripts in commit 8b635d4 (`.claude/tooncrafter/`, its `notes.md` says how), which need a CUDA GPU with 24 GB.
-  `pictures.sh` needs the Ubuntu builds of realcugan-ncnn-vulkan 20220728 and rife-ncnn-vulkan 20221029, a Vulkan
-  GPU, and `python3` with `numpy`, `pillow` and `opencv-python-headless`.
-  `assets/sprites`: the sextant block-character drawings at each height, built with `tools/blocks.py`
+  compressed and checksummed ahead of time. `hooks/walk.ts`: her steps speed up and then slow down, never more than
+  one pixel a frame.
+- `assets/png`: the 418 source frames (the music video draws 12 pictures a second).
+- `assets/rows/1x` (168 x 192) and `assets/rows/2x` (336 x 384, used from height 9): the 2090 frames' rows in packs
+  of ten, and her stand at each height.
+- `assets/sprites`: the sextant block-character drawings at each height, built with `tools/blocks.py`
   (`python -I tools/blocks.py build . sextant <height>`).
-- Measuring smoothness: `python3 -I tools/smoke.py --size 7` opens a Claude session with a ready-made reply in a fake
-  terminal (`tools/ptyrun.py`, which records every byte), then `tools/meter.py` counts pictures per second and the
-  gaps between them while she walks. It passes at 58 frames a second or more with the slowest 1% of frames under
-  25 ms apart. `--fresh-home` uses a new home folder (as on CI; needs `ANTHROPIC_API_KEY` set to any value),
-  `--terminal herdr` tries herdr with only the `env` in settings, `--terminal herdr-bare` tries herdr with nothing set
-  up (she must fall back to block characters). CI (`.github/workflows/ci.yml`) runs these on Ubuntu.
-- The limit left is Claude's own: once a second Claude collects garbage (8 to 30 ms on the test machines), and no
-  frame is sent during that time. Sending a 1x1 picture instead of hers is late in exactly the same way, so making
-  her picture smaller doesn't help.
-- Testing on a real Mac (Ghostty, kitty, iTerm2): [docs/mac-checklist.md](docs/mac-checklist.md).
-- `docs/demo.webp`: a real Ghostty window on GNOME Wayland, filmed through Mutter's own screen cast at 60 frames a
-  second and kept as an animated WebP, because a GIF plays 50 frames a second at most.
-  `bash .claude/readme/make_demo.sh` in commit ded73e6 films it again (its `notes.md` says how).
-- Trying it out: `claude plugin test .` and `claude plugin validate .`
+
+<details>
+<summary><b>How the 2090 frames were made, and how to make them again</b></summary>
+
+Each source frame was sharpened to twice the pixels (Real-CUGAN), and frames were drawn between each two, 2090 in all,
+so she dances at 60. A drawing stands up to two frames off every fifth (`assets/times.json`: drawing k's frame), so a
+fast pair gets more in-betweens and a slow one fewer (3 to 8 frames a pair), and within a pair her steps ease toward
+the next pair's speed. RIFE draws the in-betweens, except on the six turns (pairs 107 to 109, 124, 196, 290), where
+it dissolves one pose into the next: there ToonCrafter draws them.
+
+Every in-between is kept: where RIFE faded one drawing into the next (a blink), `tools/deghost.py` puts that part back
+from the nearer drawing, so it changes once, mid-pair; `tools/crisp.py` makes each in-between as crisp as the
+drawings; `tools/smoothness.py` (`--times assets/times.json`) fails the build if a frame holds still, a fade is back,
+a pair's steps are uneven or the in-betweens go soft.
+
+`bash tools/pictures.sh <realcugan dir> <rife dir> <work dir> assets/rows` builds the rows from `assets/png` with
+RIFE alone, drawing k at frame 5k (0.11's frames). It needs the Ubuntu builds of realcugan-ncnn-vulkan 20220728 and
+rife-ncnn-vulkan 20221029, a Vulkan GPU, and `python3` with `numpy`, `pillow` and `opencv-python-headless`. 0.12's
+frames were made with the scripts in
+[`.claude/tooncrafter/` in commit 8b635d4](https://github.com/loilon504/kami-dance/tree/8b635d4/.claude/tooncrafter)
+(its `notes.md` says how), which need a CUDA GPU with 24 GB.
+
+</details>
+
+### Measuring smoothness
+
+`python3 -I tools/smoke.py --size 7` opens a Claude session with a ready-made reply in a fake terminal
+(`tools/ptyrun.py`, which records every byte), then `tools/meter.py` counts pictures per second and the gaps between
+them while she walks. It passes at 58 frames a second or more with the slowest 1% of frames under 25 ms apart: a
+looser bar than what the menu calls smooth (16 ms), so CI fails only when frames come clearly late.
+
+- `--fresh-home` uses a new home folder (as on CI; needs `ANTHROPIC_API_KEY` set to any value).
+- `--terminal herdr` tries herdr with only the `env` in settings; `--terminal herdr-bare` tries herdr with nothing set
+  up (she must fall back to block characters).
+- CI (`.github/workflows/ci.yml`) runs these on Ubuntu.
+- Testing on a real Mac (Ghostty, kitty, iTerm2): [docs/mac-checklist.md](docs/mac-checklist.md), in Vietnamese.
+- Tests: `claude plugin test .` and `claude plugin validate .`
+- To run a checkout (here `~/kami-dance`) instead of the installed copy, which is turned off for that session:
+
+  ```sh
+  claude --plugin-dir ~/kami-dance --settings '{"enabledPlugins":{"kami-dance@kami-dance":false}}'
+  ```
+
+### The demo pictures
+
+`docs/demo.webp` is a real Ghostty window on GNOME Wayland, filmed through Mutter's own screen cast at 60 frames a
+second and kept as an animated WebP, because a GIF plays 50 frames a second at most.
+[`.claude/readme/make_demo.sh` in commit ded73e6](https://github.com/loilon504/kami-dance/tree/ded73e6/.claude/readme)
+films it again (its `notes.md` says how). `docs/demo-still.webp` (shown when the reader's system asks for reduced
+motion), `docs/demo-phone.webp` (shown on screens 600 px wide or less) and `docs/blocks.webp` come from
+[`.claude/readme-critique/make_media.sh` in commit 6f8afa6](https://github.com/loilon504/kami-dance/tree/6f8afa6/.claude/readme-critique).
+
+## License
+
+No license has been chosen for kami-dance's code yet. Her drawings come from the music video below, and their rights
+stay with its&nbsp;creators.
+
+## Credits
+
+kami-dance is a fan work, unofficial and non-commercial. The dancer comes from the music video for
+[「粛聖!! ロリ神レクイエム☆」](https://www.youtube.com/watch?v=Ci_zad39Uhw) (Shukusei!! Loli Kami Requiem☆), an
+original song by Shigure Ui, credited as しぐれうい（9さい）, on her first album 『まだ雨はやまない』 (2022). From the
+video's own credits:
+
+- Vocals and illustration: Shigure Ui ([@ui_shig on YouTube](https://www.youtube.com/@ui_shig))
+- Words: Maron (まろん, IOSYS; [@maron47 on X](https://twitter.com/maron47))
+- Music, arrangement and mix: D.watt (IOSYS; [@wattchan on X](https://twitter.com/wattchan))
+- Illustration and animation: Gagame (ががめ; [@utsugame on X](https://twitter.com/utsugame))
+- Movie: Warabe Hōzuki (鬼灯わらべ)
+- Narration: Tamaki Inuyama (犬山たまき)
+
+kami-dance is not affiliated with them, or with Anthropic. Thank you to everyone who made&nbsp;her.

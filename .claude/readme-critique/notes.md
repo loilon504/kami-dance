@@ -1,7 +1,9 @@
 # README after the Impeccable critique
 
-Branch `readme-critique` (from `product-context`, which adds PRODUCT.md to `main` 70467f7). Task: fix all 43 findings
-of the critique of README.md (`.impeccable/critique/2026-12-11T04-26-41Z__readme-md.md`, 25/40), then critique again.
+Branch `readme-critique` (from `product-context`, which adds PRODUCT.md; both rebased onto `main` 82787f5, 0.12.1).
+Task: fix all 43 findings of the critique of README.md (`.impeccable/critique/2026-12-11T04-26-41Z__readme-md.md`,
+25/40), then critique again: 30/40 with 27 findings (`2026-12-11T08-02-30Z__readme-md.md`), all fixed in a second
+round.
 
 ## Facts checked for the new text
 - MV credits: the YouTube description of https://www.youtube.com/watch?v=Ci_zad39Uhw (oEmbed: channel しぐれうい,
@@ -11,18 +13,36 @@ of the critique of README.md (`.impeccable/critique/2026-12-11T04-26-41Z__readme
   鬼灯わらべ; Narration 犬山たまき; 2022.5.25 release, 1st album まだ雨はやまない. Romanised names as in English
   Wikipedia (Gagame, Warabe Hōzuki, Tamaki Inuyama). MV published 2023-09-10 (Wikipedia).
 - Sextants in Windows Terminal's font: Cascadia Mono and Cascadia Code v2407.24 (latest release, 2024-11-27) map all
-  60 of U+1FB00-1FB3B (fontTools cmap). The release notes say Cascadia ships with Windows Terminal.
+  60 of U+1FB00-1FB3B (fontTools cmap). The release notes say Cascadia ships with Windows Terminal. Cascadia Mono
+  2404.23 (released 2024-04-30) maps all 60 too, and 2111.01 none, so "since its April 2024 release" holds.
 - `--scope user` is `claude plugin install`'s default (2.1.345 `--help`), so the install line drops it.
-- CI pins Claude Code 2.1.332 (`.github/workflows/ci.yml`); the demo was filmed on 2.1.337.
+- CI pinned Claude Code 2.1.332 until main's 02decf1, and pins 2.1.345 now; the demo was filmed on 2.1.337. 2.1.332
+  stays the floor: the code's notes date its layout rules to 2.1.332 (`register.tsx` 13, 495).
+- Disk after installing 0.12.1 (2.1.345): installed copy 293 MB, marketplace 567 MB of which 275 MB is its shallow git
+  data (the download), `assets/rows` 273 MB.
+- tmux: `allow-passthrough` came in tmux 3.3 (tmux CHANGES, "CHANGES FROM 3.2a TO 3.3"). Claude Code 2.1.345's own
+  message: images inside tmux need tmux 3.3 or later, kitty 0.28+, Ghostty or iTerm2 3.5+ outside, `tmux set -g
+  allow-passthrough on` and `tmux set -g focus-events on`, detach and attach again, then restart Claude Code. The
+  mod's own tmux fix (`pictureFix`, `register.tsx` ~983) still says to reopen tmux.
+- `/tui fullscreen` "restarts and resumes your session"; `/tui classic` goes back (both are 2.1.345's own words).
+- Defaults and the English titles of the six settings: `.claude-plugin/plugin.json` `userConfig`.
+- CI's `--max-p99 25` came in 6ac33fe with no reason written down, so the README only says it is looser than 16 ms.
 - GitHub keeps `<picture><source media="(prefers-reduced-motion: reduce)" srcset="relative/path">` and rewrites the
   srcset to `/owner/repo/raw/main/...` (seen on github.com/847850277/postman-gpui and amalshaji/portr).
 - The herdr settings step was run on throwaway home folders: existing file (other keys kept), no file, empty file
   (both create it), invalid JSON (exits with a message, file unchanged, backup made).
 
 ## Pictures (`make_media.sh`)
-`demo_run.py` takes `KAMI_FILM_PICTURES=off` (Real pictures off); `encode.py` takes `--crop W:H:X:Y`.
+`demo_run.py` takes `KAMI_FILM_OPTIONS`, more of the mod's settings as JSON (`{"pictures": "off"}`); `encode.py` takes
+`--crop W:H:X:Y`.
 | file | from | size |
 |---|---|---|
 | docs/demo-still.webp | the 0.12.0 demo film at 9.5 s, 1080 x 648 | 53 KB |
 | docs/demo-phone.webp | the same film, 3.5 to 7.5 s, her corner 430 x 336 | 1.3 MB |
 | docs/blocks.webp | a new film: Ghostty 1.4.0, Claude Code 2.1.345, height 12, Real pictures off, 2.0 to 10.5 s | 276 KB |
+
+## Her on a diff: seams (not in the README)
+`KAMI_FILM_OPTIONS='{"places": "diffs"}' python3 -I film.py . 12 <dir> 10` films her on a diff (0.12.1, Claude Code
+2.1.345, Ghostty 1.4.0). Across her picture, thin lines show where the diff's rows change colour: at the top of the red
+rows and where red meets green (`diff-seams.png`, from 9.5 s). They stay put frame after frame, so they are drawn, not
+a capture tear. The README doesn't show her on a diff until that is fixed.
