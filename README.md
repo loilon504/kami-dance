@@ -28,7 +28,7 @@ drawings a&nbsp;second:
 | [Ghostty, kitty](#ghostty-and-kitty) | a real picture |
 | [iTerm2](#iterm2) 3.5 or later (macOS) | a real picture, expected but not yet tested |
 | [herdr](#herdr) | a real picture, after one setting |
-| Inside [tmux](#tmux) | block characters; from kitty, a real picture is expected after two settings |
+| Inside [tmux](#tmux) | from kitty, Ghostty or iTerm2, a real picture after two tmux settings, expected but not yet tested |
 | [Windows Terminal](#windows-terminal), GNOME Terminal, VS Code and the rest | block characters |
 | A [background session](#in-a-background-session) (`claude --bg`), in any terminal | block characters |
 
@@ -95,7 +95,7 @@ If she doesn't appear, see [She doesn't appear](#she-doesnt-appear).
 ### Ghostty and kitty
 
 Nothing more to do. Moving pictures need a graphics card: Ghostty without one (for example under WSL) uses a lot of
-CPU. There, type `/dance` and set "Real pictures" to off (`Ảnh thật: tắt`) so she is drawn with block characters, or
+CPU. There, type `/dance` and set Pictures to `off` so she is drawn with block characters, or
 hide her with `/dance off`.
 
 ### iTerm2
@@ -110,7 +110,7 @@ herdr can draw pictures, but Claude Code doesn't know it yet ([anthropics/claude
 so it won't draw them there until you turn them on, once, in `~/.claude/settings.json`. Skip this if you don't use
 herdr: the setting tells Claude to send pictures in every terminal without checking whether it can draw them, so in
 one that can't (VS Code, GNOME Terminal) you may see nothing where she should be. If that happens, delete the line
-again, or set Real pictures to off (`Ảnh thật: tắt`).
+again, or set Pictures to off in `/dance`.
 
 By hand: add `"CLAUDE_CODE_FORCE_TERMINAL_IMAGES": "1"` to the file's `"env"` section, with a comma between it and the
 line before. With no `"env"` section, add `"env": { "CLAUDE_CODE_FORCE_TERMINAL_IMAGES": "1" }` at the top level. With
@@ -153,10 +153,9 @@ or a mod setting the variable while Claude runs, does not work. To undo, delete 
 
 ### tmux
 
-- From Ghostty or iTerm2: inside tmux she is block characters, and no setting changes that. Run `claude` outside
-  tmux to see her picture.
-- From kitty: she should be a real picture, though nobody has tried it yet. It needs tmux 3.3 or later, kitty 0.28 or
-  later, and the tmux server started in kitty. Inside tmux,&nbsp;run:
+Inside tmux, Claude Code draws pictures only where tmux passes them on to the terminal outside it: kitty 0.28 or
+later, Ghostty, or iTerm2 3.5 or later, with tmux 3.3 or later. That list is Claude Code 2.1.345's own; nobody has
+tried her this way yet. Inside tmux,&nbsp;run:
 
 ```sh
 tmux set -g allow-passthrough on
@@ -170,9 +169,8 @@ set -g allow-passthrough on
 set -g focus-events on
 ```
 
-To undo, run the same two `tmux set -g` commands with `off`, and delete the lines from `~/.tmux.conf`. Why only kitty:
-inside tmux, `TERM_PROGRAM` is `tmux` and `TERM` is `tmux-256color`, so the mod can't see Ghostty or iTerm2 outside
-it, but kitty's `KITTY_WINDOW_ID` gets through.
+Until then she is block characters, and the mod writes Claude Code's reason and these steps in the chat. To undo, run
+the same two `tmux set -g` commands with `off`, and delete the lines from `~/.tmux.conf`.
 
 ### Windows Terminal
 
@@ -184,17 +182,19 @@ Font face to Cascadia Mono. Still boxes? Your Cascadia is older: install the cur
 
 ## Usage
 
-The same six settings are in `/config` in English, and in the `/dance` menu in Vietnamese. In the menu, Tab or the
-arrow keys move between buttons, Enter picks one, and Esc (or `/dance` again, or the `đóng` button) closes it.
+The same six settings are in `/config` and in the `/dance` menu, which uses shorter names. In the menu, Tab or the
+arrow keys move between buttons, Enter picks one, and Esc (or `/dance` again, or the `close` button) closes it. The
+menu and the mod's notes are in English, or in Vietnamese when Claude's Language setting is Vietnamese (with none set,
+when your locale is, as `LANG=vi_VN.UTF-8`).
 
-| In `/config` | Choices | Default | In the `/dance` menu |
+| In `/config` | In the `/dance` menu | Choices | Default |
 |---|---|---|---|
-| Show the dancer | on, off | on | `Cô bé`: `hiện`, `ẩn` |
-| Dancer height (rows of text) | 3 to 15 | 4; 12 with the install line | `Cao`: `12 dòng` (12 rows), `−` and `+` |
-| Real pictures | auto: where the terminal can draw them; off: always block characters, lighter on the machine | auto | `Ảnh thật`: `khi terminal vẽ được`, `tắt` |
-| Where she dances | all: messages and diffs; messages; diffs | all | `Nhảy ở`: `tin nhắn và diff`, `tin nhắn`, `diff` |
-| Walking | on; off: she dances in place | on | `Đi lại`: `có`, `đứng yên` |
-| Diff colours under the auto theme | light, dark | light; dark with the install line | `Theme auto`: `nền sáng`, `nền tối` |
+| Show the dancer | Dancer | on, off | on |
+| Dancer height (rows of text) | Height | 3 to 15 | 4; 12 with the install line |
+| Real pictures | Pictures | auto: where the terminal can draw them; off: always block characters, lighter on the machine | auto |
+| Where she dances | Dances in | messages and diffs; messages; diffs | messages and diffs |
+| Walking | Walking | on; off: she dances in place | on |
+| Diff colours under the auto theme | Auto theme | light, dark | light; dark with the install line |
 
 Quick commands, without opening the menu:
 
@@ -204,7 +204,8 @@ Quick commands, without opening the menu:
 | `/dance 12` | 12 rows tall (3 to 15) |
 | `/dance on 12` | both |
 
-Every setting is saved and used in all later sessions. Each change reloads the mod.
+Every setting is saved and used in all later sessions. Each change reloads the mod. With Reduce motion on in
+`/config` (a Claude Code setting), she stands still on one drawing and doesn't&nbsp;walk.
 
 ### Themes
 
@@ -216,27 +217,23 @@ diff she dances only beside the rows it leaves uncoloured.
 ### The lines under the menu
 
 Below the menu she is shown at the chosen height. Above her, after the line about keys, a line says how she is drawn
-in this terminal:
+in this terminal and why: a real picture (it ends with a check that Claude took it), real pictures off, a terminal
+that doesn't draw pictures ([which ones do](#picture-or-block-characters)), a background session
+([why](#in-a-background-session)), or Claude refusing pictures here, with what to fix
+([the fixes](#she-is-block-characters)).
 
-| The line starts with | Meaning |
-|---|---|
-| `Terminal này vẽ ảnh thật` | This terminal draws pictures, so she is a real picture. It ends with a check: `Claude đã nhận ảnh của cô` (Claude accepted her picture), or `đang hỏi Claude…` (still asking Claude whether it sends pictures here). |
-| `Ảnh thật tắt` | Real pictures are off in the menu. |
-| `Terminal này không vẽ ảnh thật` | This terminal doesn't draw pictures ([which ones do](#picture-or-block-characters)). |
-| `Phiên chạy ngầm (claude --bg)` | A background session ([why](#in-a-background-session)). |
-| `Claude không vẽ ảnh ở đây` | Claude won't draw pictures here. The rest of the line says what to fix ([the fixes](#she-is-block-characters)). |
-
-When she is a real picture, the next line is Smoothness (`Độ mượt`). It fills in after she has walked once: how many
-frames a second were sent to Claude, how far apart the slowest 1% of frames were, and how long a frame took to make.
-The slowest 1% being 16 ms apart or less means smooth (`mượt`): every frame Claude draws has a new picture. Over 16 ms
-it says the machine is busy (`máy bận`): a reading, not an error, and nothing needs to be done. With walking off there
-is nothing to measure, and in block characters there is no Smoothness line.
+When she is a real picture, the next line is Smoothness. It fills in after she has walked once: how many frames a
+second were sent to Claude, how far apart the slowest 1% of frames were, and how long a frame took to make. The
+slowest 1% being 16 ms apart or less means smooth: every frame Claude draws has a new picture. Over 16 ms it says the
+machine is busy: a reading, not an error, and nothing needs to be done. With walking off there is nothing to measure,
+and in block characters there is no Smoothness line.
 
 ## Where she shows up
 
 - To the right of a message, where enough lines in a row leave room for her ([how&nbsp;many](#3-see-her)).
-- In a diff when Claude edits a file, standing on the green or red background of the added and removed lines. In
-  0.12.1, thin lines can cross her picture where the rows change colour (seen in Ghostty).
+- In a diff when Claude edits a file, standing on the green or red background of the added and removed lines. Up to
+  0.12.1, thin lines could cross her picture where the rows change colour (seen in Ghostty); 0.13.0 removes their
+  cause, though it hasn't been filmed&nbsp;since.
 - When a long line of text runs right under her, her stand rests on it.
 - When her spot scrolls off the screen, she moves to another spot that is in view.
 
@@ -248,10 +245,10 @@ Check these in order:
 
 | Cause | What you see | Fix |
 |---|---|---|
-| Claude isn't in fullscreen mode | for 8 seconds, once a session, a note: `kami-dance: cô bé chỉ nhảy ở chế độ toàn màn hình…` (she only dances in fullscreen) | type `/tui fullscreen` |
+| Claude isn't in fullscreen mode | for 8 seconds, once a session, a note: `kami-dance: she only dances in fullscreen mode…` | type `/tui fullscreen` |
 | Claude wasn't restarted after installing or updating, or the mod is off | `/dance` is not a command | restart Claude. Still not? `claude plugin list` shows whether kami-dance is installed and enabled; `claude plugin enable kami-dance@kami-dance` turns it on |
-| She is hidden | in `/dance`, `Cô bé` is set to hide (`ẩn`) | `/dance on` |
-| She dances in diffs only | in `/dance`, `Nhảy ở` is set to `diff` | set it to `tin nhắn và diff` (all) |
+| She is hidden | in `/dance`, Dancer is set to `hidden` | `/dance on` |
+| She dances in diffs only | in `/dance`, Dances in is set to `diffs` | set it to `messages and diffs` |
 | Claude's theme is colorblind-friendly or ANSI-only | no dancer on a diff's coloured rows | the [Themes](#themes) note |
 | No reply leaves enough room | short replies, no dancer | ask for a longer answer, or make her smaller: `/dance 6` |
 | The window is very narrow | under 31 columns at height 12, under 21 at height 6 | widen the window, or `/dance 6` |
@@ -264,9 +261,9 @@ pictures, the mod also writes one line in the chat, starting with `kami-dance`, 
 
 | The fix starts with | Meaning |
 |---|---|
-| `Claude chưa nhận ra herdr vẽ được ảnh` | In herdr: add the setting in [herdr](#herdr), then restart Claude. |
-| `Trong tmux` | In tmux: the two settings in [tmux](#tmux). |
-| `Claude trả lời:` | Claude's own reason follows, quoted. |
+| `Claude doesn't know yet that herdr draws pictures` | In herdr: add the setting in [herdr](#herdr), then restart Claude. |
+| `In tmux`, or `Claude says:` and mentions tmux | In tmux: the two settings in [tmux](#tmux). |
+| `Claude says:` | Claude's own reason follows, quoted. |
 
 #### In a background session
 

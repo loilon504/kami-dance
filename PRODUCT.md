@@ -74,10 +74,10 @@ fails below 58 frames a second.
 - Limit left: Claude collects garbage once a second (8 to 30 ms on the test machines) and no frame is sent then; a
   smaller picture does not help.
 - Terminology: "real picture" (`Ảnh thật`) versus "block characters" / "sextant"; "stand"; "spot"; "diff".
-- Decided, not yet built: the menu's language follows the user's language, English by default and Vietnamese when the
-  user's language is Vietnamese. Today the labels are Vietnamese only and the README glosses each one. How the mod
-  learns the user's language is open. The same six settings are in `/config` in English (`plugin.json` titles), and
-  the README names each by both.
+- The menu's language follows the user's (0.13.0): English by default, Vietnamese where Claude's `language` setting
+  names Vietnamese or, with none set, the locale (`LANGUAGE`, `LC_ALL`, `LC_MESSAGES`, `LANG`) does. The same six
+  settings are in `/config` in English (`plugin.json` titles); the menu's shorter names sit beside them in the
+  README's Usage table.
 
 ## Brand Commitments
 
@@ -105,7 +105,7 @@ fails below 58 frames a second.
 - `docs/mac-checklist.md`: the Mac test checklist; its results table is still empty.
 
 Absent, and not to be fabricated: macOS measurements, a recording of her on a diff (filmed on 0.12.1, but thin
-lines cross her where the diff's rows change colour), a LICENSE file, install or star counts, user quotes or
+lines crossed her where the diff's rows change colour; 0.13.0 removes the cause and has not been filmed), a LICENSE file, install or star counts, user quotes or
 testimonials.
 
 ## Product Principles

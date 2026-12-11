@@ -9,6 +9,9 @@ a third round; a fourth gave 28/40 with 18 (`2026-12-11T08-58-05Z__readme-md.md`
 seams on a diff, reduced motion in the mod). Each critique was a fresh pair of assessors, so the scores moved with
 what each weighed; the detector's author-fixable findings went from 14 (critique 2) to 0 (critique 4).
 
+Branch `mod-critique-fixes` (on `readme-critique`) makes those six in the mod, 0.13.0 (f839140), and brings the
+README and PRODUCT.md along; a fifth critique judges both.
+
 ## Facts checked for the new text
 - MV credits: the YouTube description of https://www.youtube.com/watch?v=Ci_zad39Uhw (oEmbed: channel しぐれうい,
   https://www.youtube.com/@ui_shig; title 【オリジナル楽曲】粛聖!! ロリ神レクイエム☆ / しぐれうい（9さい）
@@ -47,13 +50,42 @@ what each weighed; the detector's author-fixable findings went from 14 (critique
 | docs/demo-phone-still.webp | the demo film at 9.5 s, her corner (reduced motion) | 9 KB |
 | docs/blocks-still.webp | the blocks film at 5.0 s, her corner (reduced motion) | 6 KB |
 
-## Her on a diff: seams (not in the README)
+## Her on a diff: seams (fixed in 0.13.0, not filmed since)
 `KAMI_FILM_OPTIONS='{"places": "diffs"}' python3 -I film.py . 12 <dir> 10` films her on a diff (0.12.1, Claude Code
 2.1.345, Ghostty 1.4.0). Across her picture, thin lines show where the diff's rows change colour: at the top of the red
 rows and where red meets green (`diff-seams.png`, from 9.5 s). They stay put frame after frame, so they are drawn, not
 a capture tear. The README doesn't show her on a diff until that is fixed.
 
-## Inside tmux (checked)
+The cause, from the sources: Claude Code 2.1.345 places pictures by Unicode placeholders (`a=T,U=1` in its binary),
+and Ghostty 1.4.0 (tag commit 2026-10-27) fits such a placement into its cells keeping the picture's shape, centred
+(`src/terminal/kitty/graphics_unicode.zig` lines 70-105); a direct placement with `c` and `r` is stretched instead
+(`graphics_storage.zig` ~2130). Each strip was drawn for 1:2 cells, so in taller cells it is fitted by its width and
+the box's ground shows above and below it. 0.13.0 draws each strip in the shape of its box in the cells the terminal
+reports (`cellPixels`, `fitCells` in `register.tsx`). Ground showing at a 2-row strip, by Ghostty's arithmetic:
+
+| Height, cells | 0.12.1 | 0.13.0 |
+|---|---|---|
+| 12, 10 x 22 | 4.1 px | 0.00 px |
+| 7, 10 x 22 | 4.8 px | 0.26 px |
+| 4, 9 x 20 | 4.1 px | 0.00 px |
+| 12, 10 x 20 (1:2) | 0.1 px | 0.24 px |
+
+Tests (`tests/dance.test.tsx`) check each strip's inset under 0.5 px in 10 x 22 and 11 x 20 cells, and over 1 px
+with no cell size (the 1:2 drawing). Not filmed: filming takes the whole screen, which the person was using.
+
+## 0.13.0 in a real Claude Code (2.1.345), off screen
+Run in a detached tmux on its own socket (`tmux -L kamitest`), `claude --plugin-dir kami-dance` from a folder already
+trusted, the installed copy turned off with `--settings`; nothing sent to the model:
+- `/dance` opens the menu in English (locale `C.UTF-8`, no `language` set: the log says `language en`).
+- With `prefersReducedMotion` (Reduce motion in `/config`) on and block characters, the menu's look at her posts
+  `still`: the log says `motion reduced: she holds drawing 1603`; with it off, no such line.
+- Inside tmux (allow-passthrough off) the mod asks Claude, which refuses with its own steps: `the Image draws its alt
+  here: tmux does not know which terminal is outside it, so Claude Code draws no images here: attach tmux from kitty
+  0.28 or later, Ghostty, or iTerm2 3.5 or later, run ...`; she is drawn in block characters, and the chat and the
+  menu say so.
+- The menu in a 150-column window's dock is about 28 columns wide: the English labels wrap there as the Vietnamese did.
+
+## Inside tmux (checked; the mod asks Claude there since 0.13.0)
 A tmux 3.4 pane started from `TERM_PROGRAM=ghostty TERM=xterm-ghostty KITTY_WINDOW_ID=7` sees `TERM=tmux-256color`,
 `TERM_PROGRAM=tmux`, `KITTY_WINDOW_ID=7`. `seesPictures` (`register.tsx` ~829) knows tmux by none of them, so behind
 tmux only kitty (through `KITTY_WINDOW_ID`) gets a real picture; Ghostty and iTerm2 get block characters. Untested end
