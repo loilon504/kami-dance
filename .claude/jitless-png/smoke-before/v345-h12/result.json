@@ -1,0 +1,40 @@
+{
+  "all": {
+    "frames": 1225,
+    "windows": 1,
+    "seconds": 19.98,
+    "fps": 61.26,
+    "gap_ms": {
+      "p50": 15.8,
+      "p99": 23.5,
+      "max": 27.3
+    }
+  },
+  "bytes_per_s": 9575904,
+  "walking": {
+    "frames": 595,
+    "windows": 3,
+    "seconds": 9.44,
+    "fps": 62.68,
+    "gap_ms": {
+      "p50": 15.7,
+      "p99": 21.7,
+      "max": 27.3
+    }
+  },
+  "cpu_cores": 0.951,
+  "size": "12",
+  "terminal": "kitty",
+  "fresh_home": true,
+  "claude": "2.1.345",
+  "platform": "linux",
+  "refused": false,
+  "pictures": true,
+  "checks": {
+    "pictures drawn": true,
+    "walked": true,
+    "fps >= 58": true,
+    "p99 < 25 ms": true
+  },
+  "pass": true
+}

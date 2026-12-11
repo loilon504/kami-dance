@@ -1,0 +1,11 @@
+pictures: true (TERM xterm-kitty, TERM_PROGRAM kitty, forced 1, session -)
+fit: margin 0, extra 0
+#1 message 3db4989d cols 120 laid 21 guess 21 spots 7,51-83+stand+ground
+host none -> 3db4989d@7:51-83+stand
+walk 83.00 -> 71 at 1796959665957 for 3600 ms
+pace 85/s, gap p99 22 ms, make p50 7.3 p99 13.4 ms, pulses 200
+walk 71.00 -> 78 at 1796959671965 for 2100 ms
+pace 81/s, gap p99 22.6 ms, make p50 9.2 p99 15 ms, pulses 121
+walk 78.00 -> 63 at 1796959679731 for 4500 ms
+pace 80/s, gap p99 23 ms, make p50 11.2 p99 15.1 ms, pulses 255
+walk 63.00 -> 51 at 1796959687973 for 3600 ms

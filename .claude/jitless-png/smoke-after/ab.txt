@@ -1,0 +1,27 @@
+== main height 7: exit 0
+pass fps 63.99 gap {'p50': 15.6, 'p99': 16.3, 'max': 16.8} cores 0.371 bytes/s 3472708
+  pace 93/s, gap p99 14.9 ms, make p50 2.8 p99 5.1 ms, pulses 585
+  pace 94/s, gap p99 14.9 ms, make p50 2.8 p99 5.5 ms, pulses 553
+== next height 7: exit 0
+pass fps 63.96 gap {'p50': 15.7, 'p99': 16.3, 'max': 16.9} cores 0.206 bytes/s 3922561
+  pace 104/s, gap p99 11.4 ms, make p50 0.8 p99 1.4 ms, pulses 165
+  pace 104/s, gap p99 11.2 ms, make p50 0.8 p99 1.1 ms, pulses 425
+== main height 12: exit 0
+pass fps 63.59 gap {'p50': 15.7, 'p99': 18.5, 'max': 20.7} cores 0.734 bytes/s 9735921
+  pace 88/s, gap p99 20 ms, make p50 7.5 p99 11.2 ms, pulses 386
+  pace 88/s, gap p99 20.2 ms, make p50 7.5 p99 11.3 ms, pulses 363
+== next height 12: exit 0
+pass fps 64.16 gap {'p50': 15.6, 'p99': 16.5, 'max': 17.6} cores 0.306 bytes/s 10693045
+  pace 97/s, gap p99 13.5 ms, make p50 1.1 p99 2.2 ms, pulses 545
+  pace 98/s, gap p99 12.9 ms, make p50 1 p99 2.1 ms, pulses 508
+== main height 15: exit 0
+pass fps 63.55 gap {'p50': 15.6, 'p99': 18.5, 'max': 19.9} cores 0.693 bytes/s 9342147
+  pace 91/s, gap p99 19.9 ms, make p50 6.7 p99 10.2 ms, pulses 158
+  pace 90/s, gap p99 19.5 ms, make p50 6.8 p99 10.1 ms, pulses 192
+  pace 90/s, gap p99 19.9 ms, make p50 6.8 p99 10.5 ms, pulses 107
+== next height 15: exit 0
+pass fps 63.96 gap {'p50': 15.6, 'p99': 17.1, 'max': 17.9} cores 0.279 bytes/s 10252794
+  pace 98/s, gap p99 12.6 ms, make p50 0.9 p99 2.2 ms, pulses 247
+  pace 98/s, gap p99 12.6 ms, make p50 0.8 p99 2.2 ms, pulses 160
+  pace 99/s, gap p99 12.7 ms, make p50 0.8 p99 2.1 ms, pulses 124
+  pace 98/s, gap p99 12.9 ms, make p50 0.8 p99 2.1 ms, pulses 123
