@@ -33,19 +33,26 @@ drawings a&nbsp;second:
 | A [background session](#in-a-background-session) (`claude --bg`), in any terminal | block characters |
 
 <p align="center">
-  <img src="docs/blocks.webp" alt="The same session in block characters: a blockier version of the girl dancing beside the end of Claude's reply" width="430">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/demo-phone-still.webp">
+    <img src="docs/demo-phone.webp" alt="She dances as a real picture beside the end of Claude's reply" width="400">
+  </picture>
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/blocks-still.webp">
+    <img src="docs/blocks.webp" alt="The same spot in block characters: a blockier version of her, dancing beside the end of Claude's reply" width="400">
+  </picture>
 </p>
 
-<p align="center"><sub>Block characters: Ghostty 1.4.0 with Real pictures off · kami-dance 0.12.0 · Claude Code 2.1.345 ·
-height 12. How the blocks look depends on the terminal's font.</sub></p>
+<p align="center"><sub>The same spot as a real picture (Claude Code 2.1.337) and in block characters, with Real pictures
+off (Claude Code 2.1.345). Both in Ghostty 1.4.0, kami-dance 0.12.0, height 12. How the blocks look depends on the
+terminal's font.</sub></p>
 
 ## Requirements
 
 - Claude Code 2.1.332 or later (CI tests 2.1.345). `claude update` gets the latest.
 - Claude Code's fullscreen mode ([step 2](#2-turn-on-fullscreen) turns it on).
-- About 860 MB of disk. Nearly all of it is her 2090 pictures, and Claude keeps two copies of the mod: the installed
-  one (293 MB) and the marketplace's, which it installs from (567 MB with its git data). Installing downloads about
-  275 MB. Every install gets the pictures, also where she is drawn with block characters.
+- About 860 MB of disk for her 2090 pictures (a 275 MB download), also where she is drawn with block characters.
+  Uninstalling frees it ([how](#update-and-uninstall)).
 
 ## Install
 
@@ -54,14 +61,16 @@ so the commands say `plugin`.
 
 ### 1. Install the mod
 
+The line below is for a terminal with a dark background, as Ghostty, kitty, iTerm2 and Windows Terminal start with.
+On a light background, leave out `--config autoTheme=dark`.
+
 ```sh
 claude update
-claude plugin install kami-dance --marketplace loilon504/kami-dance --config size=12
+claude plugin install kami-dance --marketplace loilon504/kami-dance --config size=12 --config autoTheme=dark
 ```
 
-If asked `Add marketplace?`, type `y`. `--config size=12` makes her 12 rows tall (4 without it). If your terminal's
-background is dark, add `--config autoTheme=dark` as well, so the cells around her in a diff match it
-([why](#light-and-dark-themes)).
+If asked `Add marketplace?`, type `y`. `size=12` makes her 12 rows tall (4 without it), and `autoTheme=dark` makes the
+cells around her in a diff dark ([why](#themes)).
 
 ### 2. Turn on fullscreen
 
@@ -144,10 +153,10 @@ or a mod setting the variable while Claude runs, does not work. To undo, delete 
 
 ### tmux
 
-Inside tmux she is drawn with block characters. The mod tells the terminal by `TERM_PROGRAM` and `TERM`, and tmux
-sets its own (`tmux`, `tmux-256color`), so Ghostty and iTerm2 outside it go unseen. A tmux started from kitty keeps
-kitty's `KITTY_WINDOW_ID`, and there she should be a real picture, though nobody has tried it yet. That needs tmux
-3.3 or later and kitty 0.28 or later. Inside tmux, run:
+- From Ghostty or iTerm2: inside tmux she is block characters, and no setting changes that. Run `claude` outside
+  tmux to see her picture.
+- From kitty: she should be a real picture, though nobody has tried it yet. It needs tmux 3.3 or later, kitty 0.28 or
+  later, and the tmux server started in kitty. Inside tmux,&nbsp;run:
 
 ```sh
 tmux set -g allow-passthrough on
@@ -160,6 +169,10 @@ Then detach and attach tmux again, and restart Claude. To keep the two settings,
 set -g allow-passthrough on
 set -g focus-events on
 ```
+
+To undo, run the same two `tmux set -g` commands with `off`, and delete the lines from `~/.tmux.conf`. Why only kitty:
+inside tmux, `TERM_PROGRAM` is `tmux` and `TERM` is `tmux-256color`, so the mod can't see Ghostty or iTerm2 outside
+it, but kitty's `KITTY_WINDOW_ID` gets through.
 
 ### Windows Terminal
 
@@ -174,14 +187,14 @@ Font face to Cascadia Mono. Still boxes? Your Cascadia is older: install the cur
 The same six settings are in `/config` in English, and in the `/dance` menu in Vietnamese. In the menu, Tab or the
 arrow keys move between buttons, Enter picks one, and Esc (or `/dance` again, or the `đóng` button) closes it.
 
-| In `/config` | In `/dance` | Choices: `/config` value (`/dance` label), default in bold |
-|---|---|---|
-| Show the dancer | `Cô bé` | **on** (`hiện`), off (`ẩn`) |
-| Dancer height (rows of text) | `Cao` | 3 to 15 (`12 dòng`: 12 rows), with `−` and `+`; **4**, but the install line in [step 1](#1-install-the-mod) sets 12 |
-| Real pictures | `Ảnh thật` | **auto** (`khi terminal vẽ được`): where the terminal can draw them; off (`tắt`): always block characters, lighter on the machine |
-| Where she dances | `Nhảy ở` | **all** (`tin nhắn và diff`): messages and diffs; messages (`tin nhắn`); diffs (`diff`) |
-| Walking | `Đi lại` | **on** (`có`); off (`đứng yên`): she dances in place |
-| Diff colours under the auto theme | `Theme auto` | **light** (`nền sáng`), dark (`nền tối`) |
+| In `/config` | Choices | Default | In the `/dance` menu |
+|---|---|---|---|
+| Show the dancer | on, off | on | `Cô bé`: `hiện`, `ẩn` |
+| Dancer height (rows of text) | 3 to 15 | 4; 12 with the install line | `Cao`: `12 dòng` (12 rows), `−` and `+` |
+| Real pictures | auto: where the terminal can draw them; off: always block characters, lighter on the machine | auto | `Ảnh thật`: `khi terminal vẽ được`, `tắt` |
+| Where she dances | all: messages and diffs; messages; diffs | all | `Nhảy ở`: `tin nhắn và diff`, `tin nhắn`, `diff` |
+| Walking | on; off: she dances in place | on | `Đi lại`: `có`, `đứng yên` |
+| Diff colours under the auto theme | light, dark | light; dark with the install line | `Theme auto`: `nền sáng`, `nền tối` |
 
 Quick commands, without opening the menu:
 
@@ -192,6 +205,13 @@ Quick commands, without opening the menu:
 | `/dance on 12` | both |
 
 Every setting is saved and used in all later sessions. Each change reloads the mod.
+
+### Themes
+
+The background behind her in a diff is made for Claude's light and dark themes. Under the `auto` theme the mod can't
+tell whether the terminal's background is light or dark, so it goes by Diff colours under the auto theme (the install
+line sets dark). Under the colorblind-friendly and ANSI-only themes the mod doesn't know the diff's colours, so in a
+diff she dances only beside the rows it leaves uncoloured.
 
 ### The lines under the menu
 
@@ -220,14 +240,6 @@ is nothing to measure, and in block characters there is no Smoothness line.
 - When a long line of text runs right under her, her stand rests on it.
 - When her spot scrolls off the screen, she moves to another spot that is in view.
 
-## Light and dark themes
-
-The background behind her in a diff is made for both the light and the dark theme. Under the `auto` theme the mod
-can't tell whether the terminal's background is light or dark, so it assumes light. If your terminal is dark,
-install with `--config autoTheme=dark` ([step 1](#1-install-the-mod)), or set it later: in `/config`, Diff colours
-under the auto theme: dark; in `/dance`, `Theme auto`: `nền tối`. Or switch Claude's theme to Dark (`/config`, the
-Theme row).
-
 ## Troubleshooting
 
 ### She doesn't appear
@@ -237,9 +249,10 @@ Check these in order:
 | Cause | What you see | Fix |
 |---|---|---|
 | Claude isn't in fullscreen mode | for 8 seconds, once a session, a note: `kami-dance: cô bé chỉ nhảy ở chế độ toàn màn hình…` (she only dances in fullscreen) | type `/tui fullscreen` |
-| Claude wasn't restarted after installing or updating | `/dance` is not a command | restart Claude |
+| Claude wasn't restarted after installing or updating, or the mod is off | `/dance` is not a command | restart Claude. Still not? `claude plugin list` shows whether kami-dance is installed and enabled; `claude plugin enable kami-dance@kami-dance` turns it on |
 | She is hidden | in `/dance`, `Cô bé` is set to hide (`ẩn`) | `/dance on` |
 | She dances in diffs only | in `/dance`, `Nhảy ở` is set to `diff` | set it to `tin nhắn và diff` (all) |
+| Claude's theme is colorblind-friendly or ANSI-only | no dancer on a diff's coloured rows | the [Themes](#themes) note |
 | No reply leaves enough room | short replies, no dancer | ask for a longer answer, or make her smaller: `/dance 6` |
 | The window is very narrow | under 31 columns at height 12, under 21 at height 6 | widen the window, or `/dance 6` |
 | Claude Code is older than 2.1.332 | `claude --version` shows an older number | `claude update` |
@@ -288,10 +301,9 @@ Update, then restart Claude:
 claude plugin update kami-dance@kami-dance
 ```
 
-If you have a `claude-kami` alias from an older version, you can delete it.
-
 To hide her for a while, type `/dance off`; to turn the mod off without removing it, run
-`claude plugin disable kami-dance@kami-dance`. To uninstall, and free the marketplace's copy (about 570 MB) as well:
+`claude plugin disable kami-dance@kami-dance`. Claude keeps two copies of the mod: the installed one (293 MB) and the
+marketplace's, which it installs from (567 MB with its git data). To uninstall, and free both:
 
 ```sh
 claude plugin uninstall kami-dance@kami-dance
@@ -310,14 +322,14 @@ If you added `CLAUDE_CODE_FORCE_TERMINAL_IMAGES` for [herdr](#herdr), delete it 
    bytes while she runs.
 2. `hooks/register.tsx` finds her spots in Claude's layout (empty room beside a message, the rows of a diff) and walks
    her (`hooks/walk.ts`). `$.ui.blit` hands Claude her picture for a spot.
-3. `hooks/pulse.tsx` draws nothing: on each of Claude's frames it calls `surface.post`, so the mod sends the next picture
-   in step with them. The mod's own clock would not do: each of its ticks goes through Claude's main thread, and on
+3. `hooks/pulse.tsx` draws nothing: `surface.every(8, …)` runs on its surface's frame clock and calls
+   `surface.post`, which Claude delivers at most once a frame, so the mod sends the next picture in step with them. The mod's own clock would not do: each of its ticks goes through Claude's main thread, and on
    a macOS VM a tick took 11 ms or more.
 4. `hooks/canvas.ts` makes each frame's PNG by splicing those rows, each in an IDAT chunk of its own with its stored
    CRC, between runs of clear pixels: a frame takes about 1 ms.
 5. `tools/smoke.py` and `tools/meter.py` measure it, and CI fails below 58 frames a second. The limit left is
-   Claude's own: once a second Claude collects garbage (8 to 30 ms on the test machines), and no frame is sent during
-   that time. Sending a 1x1 picture instead of hers is late in exactly the same way, so making her picture smaller
+   Claude's own: once a second Claude collects garbage (8 to 30 ms when measured in November 2026; the machines weren't
+   written down), and no frame is sent during that time. Sending a 1x1 picture instead of hers is late in exactly the same way, so making her picture smaller
    doesn't help.
 
 ### Files
@@ -325,6 +337,8 @@ If you added `CLAUDE_CODE_FORCE_TERMINAL_IMAGES` for [herdr](#herdr), delete it 
 - `hooks/register.tsx`: finds her spots, walks her, and runs the `/dance` settings menu (each menu row is a
   `userConfig` entry in `.claude-plugin/plugin.json`).
 - `hooks/dancer.tsx`: draws her with block characters. `hooks/pulse.tsx`: Claude's frames, as above.
+  `hooks/pace.ts`: how far apart frames go to Claude while she walks, and how long each takes to make (the
+  Smoothness line and the log's `pace` lines).
 - `hooks/canvas.ts`: makes a PNG for each frame (60 frames a second, dancing in place and walking) from picture rows
   compressed and checksummed ahead of time. `hooks/walk.ts`: her steps speed up and then slow down, never more than
   one pixel a frame.

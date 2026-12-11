@@ -17,3 +17,6 @@ KAMI_FILM_OPTIONS='{"pictures": "off"}' python3 -I "$here/film.py" . 12 "$blocks
 python3 -I "$here/encode.py" "$blocks/film.mkv" 2.0 8.5 docs/blocks.webp --quality 90 --kmin 30 --kmax 60 --crop "$crop"
 python3 -I "$here/encode.py" "$demo" 3.5 4 docs/demo-phone.webp --quality 90 --kmin 30 --kmax 60 --crop "$crop"
 ffmpeg -v error -y -ss 9.5 -i "$demo" -frames:v 1 -c:v libwebp -quality 90 docs/demo-still.webp
+# Stills for readers whose system asks for reduced motion, cut the same way as the clips beside them.
+ffmpeg -v error -y -ss 9.5 -i "$demo" -frames:v 1 -vf "crop=$crop" -c:v libwebp -quality 90 docs/demo-phone-still.webp
+ffmpeg -v error -y -ss 5.0 -i "$blocks/film.mkv" -frames:v 1 -vf "crop=$crop" -c:v libwebp -quality 90 docs/blocks-still.webp

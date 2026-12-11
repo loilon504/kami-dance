@@ -4,7 +4,10 @@ Branch `readme-critique` (from `product-context`, which adds PRODUCT.md; both re
 Task: fix all 43 findings of the critique of README.md (`.impeccable/critique/2026-12-11T04-26-41Z__readme-md.md`,
 25/40), then critique again: 30/40 with 27 findings (`2026-12-11T08-02-30Z__readme-md.md`), all fixed in a second
 round; a third critique gave 29/40 with 15 (`2026-12-11T08-21-39Z__readme-md.md`), the README's part of them fixed in
-a third round.
+a third round; a fourth gave 28/40 with 18 (`2026-12-11T08-58-05Z__readme-md.md`), 12 of them in the README (fixed) and
+6 in the mod's code (left for their own change: the English menu, tmux in `seesPictures`, the mod's tmux line, the
+seams on a diff, reduced motion in the mod). Each critique was a fresh pair of assessors, so the scores moved with
+what each weighed; the detector's author-fixable findings went from 14 (critique 2) to 0 (critique 4).
 
 ## Facts checked for the new text
 - MV credits: the YouTube description of https://www.youtube.com/watch?v=Ci_zad39Uhw (oEmbed: channel しぐれうい,
@@ -30,8 +33,8 @@ a third round.
 - CI's `--max-p99 25` came in 6ac33fe with no reason written down, so the README only says it is looser than 16 ms.
 - GitHub keeps `<picture><source media="(prefers-reduced-motion: reduce)" srcset="relative/path">` and rewrites the
   srcset to `/owner/repo/raw/main/...` (seen on github.com/847850277/postman-gpui and amalshaji/portr).
-- The herdr settings step was run on throwaway home folders: existing file (other keys kept), no file, empty file
-  (both create it), invalid JSON (exits with a message, file unchanged, backup made).
+- The herdr settings step was run on throwaway home folders each time it changed; the current version's results are
+  under "The herdr script (third version)" below.
 
 ## Pictures (`make_media.sh`)
 `demo_run.py` takes `KAMI_FILM_OPTIONS`, more of the mod's settings as JSON (`{"pictures": "off"}`); `encode.py` takes
@@ -41,6 +44,8 @@ a third round.
 | docs/demo-still.webp | the 0.12.0 demo film at 9.5 s, 1080 x 648 | 53 KB |
 | docs/demo-phone.webp | the same film, 3.5 to 7.5 s, her corner 430 x 336 | 1.3 MB |
 | docs/blocks.webp | a new film: Ghostty 1.4.0, Claude Code 2.1.345, height 12, Real pictures off, 2.0 to 10.5 s | 276 KB |
+| docs/demo-phone-still.webp | the demo film at 9.5 s, her corner (reduced motion) | 9 KB |
+| docs/blocks-still.webp | the blocks film at 5.0 s, her corner (reduced motion) | 6 KB |
 
 ## Her on a diff: seams (not in the README)
 `KAMI_FILM_OPTIONS='{"places": "diffs"}' python3 -I film.py . 12 <dir> 10` films her on a diff (0.12.1, Claude Code
