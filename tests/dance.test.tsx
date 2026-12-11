@@ -581,7 +581,7 @@ test('/dance 6 sets her height in the mod’s own /config row', async ($, on) =>
   })
   const { text } = await $.command.run(dance('6'))
   expect(sets).toEqual([{ key: 'kami-dance.size', value: '6' }])
-  expect(text).toContain('cao 6 dòng')
+  expect(text).toContain('6 rows tall')
 })
 
 // `octant`: a style no longer drawn, sextant being the one kept.
@@ -594,7 +594,7 @@ for (const args of ['9 giant', 'octant', '6 half']) {
       return { value: e.value }
     })
     const { text } = await $.command.run(dance(args))
-    expect(text).toContain('Cách dùng /dance')
+    expect(text).toContain('How to use /dance')
     expect(sets).toHaveLength(0)
   })
 }
@@ -619,7 +619,7 @@ test('/dance alone opens the settings menu with the keys, and closes it when ope
   let isOpen = false
   on('ui.panes', () => ({
     value: isOpen
-      ? [{ id: 'kami-settings', title: 'kami-dance: cài đặt', isShown: true, isFocused: true, isPlaced: true }]
+      ? [{ id: 'kami-settings', title: 'kami-dance: settings', isShown: true, isFocused: true, isPlaced: true }]
       : [],
   }))
   on('ui.open', (_, e) => {
@@ -634,10 +634,10 @@ test('/dance alone opens the settings menu with the keys, and closes it when ope
 
     return { value: undefined }
   })
-  expect((await $.command.run(dance(''))).text).toContain('Đã mở bảng cài đặt')
+  expect((await $.command.run(dance(''))).text).toContain('Opened the dancer’s settings')
   expect(opened).toHaveLength(1)
   expect(opened[0]).toMatchObject({ id: 'kami-settings', focus: true, closeOnEscape: true })
-  expect((await $.command.run(dance(''))).text).toContain('Đã đóng')
+  expect((await $.command.run(dance(''))).text).toContain('Closed')
   expect(closed).toHaveLength(1)
 })
 
@@ -662,12 +662,12 @@ test('/dance off hides her at once and saves it; /dance on brings her back', asy
   await ui.redraw({ ...props, onScreen: { first: 0, last: LAID_OUT - 1, of: LAID_OUT } })
   expect(JSON.stringify(await ui.drawn())).toContain('Client')
 
-  expect((await $.command.run(dance('off'))).text).toContain('ẩn')
+  expect((await $.command.run(dance('off'))).text).toContain('hidden')
   expect(sets).toEqual([{ key: 'kami-dance.show', value: 'off' }])
   await ui.redraw({ ...props, onScreen: { first: 0, last: LAID_OUT - 1, of: LAID_OUT } })
   expect(JSON.stringify(await ui.drawn())).not.toContain('Client')
 
-  expect((await $.command.run(dance('on'))).text).toContain('hiện')
+  expect((await $.command.run(dance('on'))).text).toContain('shown')
   expect(sets[1]).toEqual({ key: 'kami-dance.show', value: 'on' })
   await ui.redraw({ ...props, onScreen: { first: 0, last: LAID_OUT - 1, of: LAID_OUT } })
   expect(JSON.stringify(await ui.drawn())).toContain('Client')
@@ -696,7 +696,7 @@ const SETTINGS_PANE = {
   requestId: 'kami-settings',
   viewport: VIEW,
   props: {
-    title: 'kami-dance: cài đặt',
+    title: 'kami-dance: settings',
     isFocused: true,
     bodyColumns: 60,
     placement: 'dock',
@@ -726,23 +726,23 @@ test('the menu marks each setting as set, and a press saves the choice', { optio
   }
   // No choice of style: sextant is the one kept.
   expect(await ui.find({ key: 'style-sextant' })).toBeUndefined()
-  expect(JSON.stringify(await ui.drawn())).not.toContain('Kiểu vẽ')
-  expect(await buttonText(ui, 'show-on')).toContain('● hiện')
+  expect(JSON.stringify(await ui.drawn())).not.toContain('Style')
+  expect(await buttonText(ui, 'show-on')).toContain('● shown')
   expect(await buttonText(ui, 'show-on')).toContain('"autoFocus":true')
-  expect(await buttonText(ui, 'show-off')).toContain('○ ẩn')
-  expect(await buttonText(ui, 'places-all')).toContain('● tin nhắn và diff')
-  expect(JSON.stringify(await ui.drawn())).toContain('12 dòng')
+  expect(await buttonText(ui, 'show-off')).toContain('○ hidden')
+  expect(await buttonText(ui, 'places-all')).toContain('● messages and diffs')
+  expect(JSON.stringify(await ui.drawn())).toContain('12 rows')
   // A look at her as set: block characters here, the sextant sprite of her height.
   expect(await ui.find({ key: 'preview-sextant-12' })).toBeDefined()
 
   await ui.press({ key: 'places-diffs' })
   expect(sets).toEqual([{ key: 'kami-dance.places', value: 'diffs' }])
-  expect(await buttonText(ui, 'places-diffs')).toContain('● diff')
-  expect(await buttonText(ui, 'places-all')).toContain('○ tin nhắn và diff')
+  expect(await buttonText(ui, 'places-diffs')).toContain('● diffs')
+  expect(await buttonText(ui, 'places-all')).toContain('○ messages and diffs')
 
   await ui.press({ key: 'size-up' })
   expect(sets[1]).toEqual({ key: 'kami-dance.size', value: '13' })
-  expect(JSON.stringify(await ui.drawn())).toContain('13 dòng')
+  expect(JSON.stringify(await ui.drawn())).toContain('13 rows')
   expect(await ui.find({ key: 'preview-sextant-13' })).toBeDefined()
   // The choice already set writes nothing.
   await ui.press({ key: 'places-diffs' })
@@ -763,7 +763,7 @@ test('a setting the engine refuses stays as it was, and says why', async ($, on)
   const ui = await $.ui.mount({ ...SETTINGS_PANE, surface: 'terminal' })
   await ui.press({ key: 'walk-off' })
   expect(toasts.join('\n')).toContain('locked by policy')
-  expect(await buttonText(ui, 'walk-on')).toContain('● có')
+  expect(await buttonText(ui, 'walk-on')).toContain('● on')
   await ui.unmount()
 })
 
@@ -781,8 +781,102 @@ test('the menu draws on every surface, its look at her in the terminal alone', a
 test('in kitty the menu says she is a real picture and shows her first frame', async ($, on) => {
   on('env.get', (_, e) => ({ value: e.name === 'KITTY_WINDOW_ID' ? '1' : undefined }))
   const ui = await $.ui.mount({ ...SETTINGS_PANE, surface: 'terminal' })
-  expect(JSON.stringify(await ui.drawn())).toContain('vẽ ảnh thật')
+  expect(JSON.stringify(await ui.drawn())).toContain('draws pictures, so she is a real picture')
   expect(JSON.stringify(await ui.find({ key: 'preview' }))).toContain('assets/png/f0000.png')
+  await ui.unmount()
+})
+
+// The language the mod speaks: Claude's `language` setting first, then the
+// locale; English where neither names Vietnamese.
+function localeEnv(values: Record<string, string>) {
+  return (_: unknown, e: { name: string }) => ({ value: values[e.name] })
+}
+
+test('under a Vietnamese locale the menu and /dance speak Vietnamese', async ($, on) => {
+  on('env.get', localeEnv({ LANG: 'vi_VN.UTF-8' }))
+  on('fs.read', (_, e) => ({ value: spriteFile(e.path) }))
+  const ui = await $.ui.mount({ ...SETTINGS_PANE, surface: 'terminal' })
+  expect(await buttonText(ui, 'show-on')).toContain('● hiện')
+  expect(await buttonText(ui, 'places-all')).toContain('● tin nhắn và diff')
+  expect(JSON.stringify(await ui.find({ key: 'close' }))).toContain('đóng')
+  await ui.unmount()
+  expect((await $.command.run(dance('9 giant'))).text).toContain('Cách dùng /dance')
+})
+
+test('Claude’s language setting outranks the locale, either way', async ($, on) => {
+  on('env.get', localeEnv({ LANG: 'vi_VN.UTF-8' }))
+  on('settings.read', () => ({ value: { language: 'english' } }))
+  expect((await $.command.run(dance('9 giant'))).text).toContain('How to use /dance')
+})
+
+for (const language of ['vietnamese', 'Tiếng Việt']) {
+  test(`a language setting of ${language} speaks Vietnamese`, async ($, on) => {
+    on('env.get', localeEnv({ LANG: 'en_US.UTF-8' }))
+    on('settings.read', () => ({ value: { language } }))
+    expect((await $.command.run(dance('9 giant'))).text).toContain('Cách dùng /dance')
+  })
+}
+
+test('with no language set and a C or English locale, English', async ($, on) => {
+  on('env.get', localeEnv({ LC_ALL: 'C.UTF-8', LANG: 'en_US.UTF-8' }))
+  expect((await $.command.run(dance('9 giant'))).text).toContain('How to use /dance')
+})
+
+// Inside tmux, TERM_PROGRAM and TERM are tmux's own: the engine knows whether
+// tmux passes pictures through, and says how to turn it on when it does not.
+function tmuxEnv(_: unknown, e: { name: string }) {
+  return { value: e.name === 'TERM_PROGRAM' ? 'tmux' : e.name === 'TERM' ? 'tmux-256color' : undefined }
+}
+
+test('inside tmux she asks the engine, and stays a picture where it draws one', async ($, on) => {
+  const clock = mock.clock(on)
+  on('env.get', tmuxEnv)
+  on('ui.blit', () => ({ value: {} }))
+  const props = { text: TEXT, isFirstOfReply: true }
+  const ui = await $.ui.mount({
+    plugin: 'kami-dance',
+    surface: 'terminal',
+    component: 'AssistantMessage',
+    requestId: 'msg-tmux',
+    viewport: VIEW,
+    props,
+  })
+  const onScreen = { first: 0, last: LAID_OUT - 1, of: LAID_OUT }
+  await ui.redraw({ ...props, onScreen })
+  await clock.advance(1000)
+  await ui.redraw({ ...props, onScreen })
+  expect(await ui.find({ type: 'Image' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('inside tmux without passthrough she turns to sextants and says Claude Code’s steps', async ($, on) => {
+  const clock = mock.clock(on)
+  on('env.get', tmuxEnv)
+  on('fs.read', (_, e) => ({ value: spriteFile(e.path) }))
+  on('ui.blit', () => ({ value: { deny: 'tmux holds images back', fix: 'tmux-passthrough' } }))
+  const lines: string[] = []
+  on('ui.log', (_, e) => {
+    lines.push(e.text)
+
+    return { value: undefined }
+  })
+  const props = { text: TEXT, isFirstOfReply: true }
+  const ui = await $.ui.mount({
+    plugin: 'kami-dance',
+    surface: 'terminal',
+    component: 'AssistantMessage',
+    requestId: 'msg-tmux-off',
+    viewport: VIEW,
+    props,
+  })
+  const onScreen = { first: 0, last: LAID_OUT - 1, of: LAID_OUT }
+  await ui.redraw({ ...props, onScreen })
+  await clock.advance(1000)
+  await ui.redraw({ ...props, onScreen })
+  expect(await ui.find({ type: 'Image' })).toBeUndefined()
+  expect(lines).toHaveLength(1)
+  expect(lines[0]).toContain('tmux set -g allow-passthrough on')
+  expect(lines[0]).toContain('detach and attach')
   await ui.unmount()
 })
 
@@ -987,6 +1081,86 @@ test(
   },
 )
 
+// Where the viewer asked for less motion (the terminal's reduce-motion
+// setting) she stops where she is and holds one drawing.
+test(
+  'asked for less motion, in kitty she stops walking and holds one drawing',
+  { options: { size: '7' }, timeoutMs: 60000 },
+  async ($, on) => {
+    const clock = mock.clock(on)
+    on('env.get', kitty)
+    withPictures(on)
+    const sent: { x: number; png: string }[] = []
+    on('ui.blit', (_, e) => {
+      sent.push({ x: herX(readPng(sourceOf(e), 1)), png: sourceOf(e) })
+
+      return { value: {} }
+    })
+    const props = { text: TEXT, isFirstOfReply: true }
+    const ui = await $.ui.mount({
+      plugin: 'kami-dance',
+      surface: 'terminal',
+      component: 'AssistantMessage',
+      requestId: 'msg-reduced',
+      viewport: VIEW,
+      props,
+    })
+    const onScreen = { first: 0, last: LAID_OUT - 1, of: LAID_OUT }
+    await ui.redraw({ ...props, onScreen })
+    await clock.advance(1000)
+    expect(sent.length).toBeGreaterThan(30)
+
+    // The pulse beside her hears it on its next frame, and says so.
+    await ui.setMotionReduced(true)
+    await ui.advance(16)
+    await clock.advance(500)
+    await ui.redraw({ ...props, onScreen })
+    const held = sent.length
+    for (let s = 0; s < 10; s++) {
+      await clock.advance(1000)
+    }
+    // Ten seconds on, nothing new: no walk, no other drawing.
+    expect(sent.length - held).toBeLessThanOrEqual(1)
+
+    // Asked no more, she dances on.
+    await ui.setMotionReduced(false)
+    await ui.advance(16)
+    await clock.advance(1000)
+    expect(sent.length - held).toBeGreaterThan(30)
+    await ui.unmount()
+  },
+)
+
+test('asked for less motion, in block characters she holds one frame', async ($, on) => {
+  const clock = mock.clock(on)
+  on('fs.read', (_, e) => ({ value: spriteFile(e.path) }))
+  const props = { text: TEXT, isFirstOfReply: true }
+  const ui = await $.ui.mount({
+    plugin: 'kami-dance',
+    surface: 'terminal',
+    component: 'AssistantMessage',
+    requestId: 'msg-reduced-blocks',
+    viewport: VIEW,
+    props,
+  })
+  const onScreen = { first: 0, last: LAID_OUT - 1, of: LAID_OUT }
+  await ui.redraw({ ...props, onScreen })
+  await ui.setMotionReduced(true)
+  await ui.advance(100)
+  await clock.advance(500)
+  await ui.redraw({ ...props, onScreen })
+  const first = JSON.stringify(await ui.drawn())
+  const frame = JSON.stringify(await ui.drawn({ in: 'dancer' }))
+  for (let s = 0; s < 6; s++) {
+    await clock.advance(1000)
+    await ui.redraw({ ...props, onScreen })
+    await ui.advance(1000)
+    expect(JSON.stringify(await ui.drawn())).toBe(first)
+    expect(JSON.stringify(await ui.drawn({ in: 'dancer' }))).toBe(frame)
+  }
+  await ui.unmount()
+})
+
 // The red rows' colour under each theme she knows: `auto` taken as light.
 for (const [name, red] of [
   ['auto', '#ffdcdc'],
@@ -1134,6 +1308,97 @@ test('in kitty, over red and green rows, her picture is a strip a colour, each s
   await clock.advance(200)
   expect([...swapped.keys()].sort()).toEqual(['dancer', 'dancer-1'])
   expect(readPng(swapped.get('dancer-1') ?? '').height).toBe(144)
+  await ui.unmount()
+})
+
+// How far in from its box's sides the terminal draws a picture Claude places
+// by Unicode placeholders (kitty's U=1): fitted keeping its shape, centred
+// (Ghostty 1.4.0, src/terminal/kitty/graphics_unicode.zig). Where it is more
+// than none, the box's ground shows above and below a strip, a line across
+// her where a diff's rows change colour.
+function insetOf(picture: { width: number; height: number }, node: ImageNode, cell: { width: number; height: number }) {
+  const boxW = node.props.columns * cell.width
+  const boxH = node.props.rows * cell.height
+  if (picture.width * boxH > picture.height * boxW) {
+    return { x: 0, y: (boxH - (picture.height * boxW) / picture.width) / 2 }
+  }
+
+  return { x: (boxW - (picture.width * boxH) / picture.height) / 2, y: 0 }
+}
+
+// Ghostty cells taller and wider than the 1:2 she is drawn for.
+for (const cell of [
+  { width: 10, height: 22 },
+  { width: 11, height: 20 },
+]) {
+  test(`in cells ${cell.width} x ${cell.height}, each strip is its box's shape, so no ground shows across her`, async ($, on) => {
+    on('env.get', kitty)
+    withPictures(on)
+    on('config.list', () => theme('light'))
+    on('state.get', (_, e) => ({
+      value: e.plugin === 'engine' && e.key === 'cellPixels' ? { value: cell, version: 1 } : { value: undefined, version: 0 },
+    }))
+    const props = crossingProps()
+    const ui = await $.ui.mount({
+      plugin: 'kami-dance',
+      surface: 'terminal',
+      component: 'ToolResult',
+      requestId: 'toolu_3',
+      viewport: VIEW,
+      props,
+    })
+    await ui.redraw({ ...props, onScreen: { first: 0, last: CROSSING_ROWS - 1, of: CROSSING_ROWS } })
+    const nodes = (await ui.findAll({ type: 'Image' })) as unknown as ImageNode[]
+    expect(nodes).toHaveLength(2)
+    for (const node of nodes) {
+      const inset = insetOf(readPng(node.props.source.png, 1), node, cell)
+      expect(inset.x).toBeLessThan(0.5)
+      expect(inset.y).toBeLessThan(0.5)
+    }
+    // She stands on her stand, all of her in the strips.
+    const [top, bottom] = nodes.map(node => readPng(node.props.source.png))
+    if (top === undefined || bottom === undefined) {
+      throw new Error('two strips')
+    }
+    // Her pixel: the left edge of her drawing in any row, room above her
+    // head where the cells are taller than she is drawn for.
+    const leftOf = (picture: Picture) => {
+      for (let y = 0; y < picture.height; y++) {
+        const x = herX({ ...picture, pixel: (px: number) => picture.pixel(px, y) } as Picture)
+        if (x >= 0) {
+          return x
+        }
+      }
+
+      return -1
+    }
+    const x = leftOf(bottom)
+    expect(x).toBeGreaterThanOrEqual(0)
+    expect(leftOf(top)).toBe(x)
+    const standRow = Array.from({ length: bottom.height }, (_, y) => y).find(y => bottom.pixel(x + 1, y)[1] === 255)
+    expect(standRow).toBeDefined()
+    await ui.unmount()
+  })
+}
+
+test('where the terminal says no cell size, the strips are drawn for 1:2 cells, as before', async ($, on) => {
+  on('env.get', kitty)
+  withPictures(on)
+  on('config.list', () => theme('light'))
+  const props = crossingProps()
+  const ui = await $.ui.mount({
+    plugin: 'kami-dance',
+    surface: 'terminal',
+    component: 'ToolResult',
+    requestId: 'toolu_3',
+    viewport: VIEW,
+    props,
+  })
+  await ui.redraw({ ...props, onScreen: { first: 0, last: CROSSING_ROWS - 1, of: CROSSING_ROWS } })
+  const nodes = (await ui.findAll({ type: 'Image' })) as unknown as ImageNode[]
+  // In 10 x 22 cells these leave the ground showing, a line pixels thick.
+  const insets = nodes.map(node => insetOf(readPng(node.props.source.png, 1), node, { width: 10, height: 22 }).y)
+  expect(Math.min(...insets)).toBeGreaterThan(1)
   await ui.unmount()
 })
 

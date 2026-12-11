@@ -87,14 +87,25 @@ export default function Dancer(sprite: Sprite, surface: ClientSurface<State>) {
 
   if (surface.state === undefined) {
     let tick = 0
+    // Where the viewer asked for less motion she holds one frame, and the
+    // hooks module hears it ('still'), so she stops walking too; 'moving'
+    // once they no longer ask.
+    let wasStill = false
     surface.every(Math.max(16, Math.round(1000 / sprite.fps)), () => {
+      if (surface.isMotionReduced !== wasStill) {
+        wasStill = surface.isMotionReduced
+        surface.post(wasStill ? 'still' : 'moving')
+      }
+      if (wasStill) {
+        return
+      }
       tick += 1
       surface.setState({ tick })
     })
     surface.setState({ tick })
   }
 
-  const frame = frameOf(sprite, surface.state?.tick ?? 0)
+  const frame = surface.isMotionReduced ? (sprite.frames[0] ?? '') : frameOf(sprite, surface.state?.tick ?? 0)
 
   return (
     <Box flexDirection="column">

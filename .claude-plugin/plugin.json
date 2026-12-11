@@ -1,6 +1,6 @@
 {
   "name": "kami-dance",
-  "version": "0.12.1",
+  "version": "0.13.0",
   "author": { "name": "loilon504" },
   "description": "The Loli Kami Requiem dancer over empty room in the chat and in the red and green rows of a file change's diff, a real picture in kitty and Ghostty, sextant block characters elsewhere: she stands on a small stand, resting on a line of words where one runs under it, walks left and right at the right of the room, scrolls with the words and moves on when her spot leaves the screen. /dance opens her settings",
   "userConfig": {
