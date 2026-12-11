@@ -1,8 +1,0 @@
-pictures: true (TERM xterm-kitty, TERM_PROGRAM kitty, forced 1, session -)
-fit: margin 0, extra 0
-#1 message e4e92d23 cols 120 laid 21 guess 21 spots 0,74-106+stand 12,60-92+stand+ground
-host none -> e4e92d23@12:60-92+stand
-walk 92.00 -> 69 at 1796959586872 for 8050 ms
-pace 93/s, gap p99 15 ms, make p50 2.8 p99 5.6 ms, pulses 478
-walk 69.00 -> 86 at 1796959598832 for 5950 ms
-pace 93/s, gap p99 14.9 ms, make p50 2.8 p99 5.3 ms, pulses 352

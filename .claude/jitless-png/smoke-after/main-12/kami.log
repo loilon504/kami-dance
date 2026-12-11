@@ -1,9 +1,0 @@
-pictures: true (TERM xterm-kitty, TERM_PROGRAM kitty, forced 1, session -)
-fit: margin 0, extra 0
-#1 message aa7d552d cols 120 laid 21 guess 21 spots 7,51-83+stand+ground
-host none -> aa7d552d@7:51-83+stand
-blit denied (1): no Image of its own is mounted under key "dancer" in aa7d552d-4489-4282-a17f-6bb793848262
-walk 83.00 -> 61 at 1796962044706 for 6600 ms
-pace 88/s, gap p99 20 ms, make p50 7.5 p99 11.2 ms, pulses 386
-walk 61.00 -> 82 at 1796962057553 for 6300 ms
-pace 88/s, gap p99 20.2 ms, make p50 7.5 p99 11.3 ms, pulses 363

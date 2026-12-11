@@ -1,8 +1,0 @@
-pictures: true (TERM xterm-kitty, TERM_PROGRAM kitty, forced 1, session -)
-fit: margin 0, extra 0
-#1 message 7f31cce3 cols 120 laid 21 guess 21 spots 7,51-83+stand+ground
-host none -> 7f31cce3@7:51-83+stand
-walk 83.00 -> 52 at 1796962075236 for 9300 ms
-pace 97/s, gap p99 13.5 ms, make p50 1.1 p99 2.2 ms, pulses 545
-walk 52.00 -> 81 at 1796962086771 for 8700 ms
-pace 98/s, gap p99 12.9 ms, make p50 1 p99 2.1 ms, pulses 508
