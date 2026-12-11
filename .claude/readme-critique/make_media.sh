@@ -20,3 +20,7 @@ ffmpeg -v error -y -ss 9.5 -i "$demo" -frames:v 1 -c:v libwebp -quality 90 docs/
 # Stills for readers whose system asks for reduced motion, cut the same way as the clips beside them.
 ffmpeg -v error -y -ss 9.5 -i "$demo" -frames:v 1 -vf "crop=$crop" -c:v libwebp -quality 90 docs/demo-phone-still.webp
 ffmpeg -v error -y -ss 5.0 -i "$blocks/film.mkv" -frames:v 1 -vf "crop=$crop" -c:v libwebp -quality 90 docs/blocks-still.webp
+# The real picture beside the blocks, from a later stretch than the phone's hero (3.5-7.5 s), before the screen
+# scrolls at 12.2 s: on a phone both play within one screen.
+python3 -I "$here/encode.py" "$demo" 8.0 3.9 docs/picture-phone.webp --quality 90 --kmin 30 --kmax 60 --crop "$crop"
+ffmpeg -v error -y -ss 10.0 -i "$demo" -frames:v 1 -vf "crop=$crop" -c:v libwebp -quality 90 docs/picture-phone-still.webp

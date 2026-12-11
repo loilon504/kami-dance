@@ -10,7 +10,19 @@ seams on a diff, reduced motion in the mod). Each critique was a fresh pair of a
 what each weighed; the detector's author-fixable findings went from 14 (critique 2) to 0 (critique 4).
 
 Branch `mod-critique-fixes` (on `readme-critique`) makes those six in the mod, 0.13.0 (f839140), and brings the
-README and PRODUCT.md along; a fifth critique judges both.
+README and PRODUCT.md along; a fifth critique judges both. The fifth (`2026-12-11T09-39-58Z__readme-md.md`) gave 29/40, 0 P0,
+0 P1, 9 P2, 31 P3 (25 README, 17 mod); a sixth round fixes them but F3 (filming her on a diff, which takes the screen).
+
+## Smoothness, measured for the README (0.13.0)
+`ANTHROPIC_API_KEY=dummy-not-a-key python3 -I tools/smoke.py --size N --seconds 30 --fresh-home` (a fresh home, a
+pty that says kitty, nothing asked of the model), Claude Code 2.1.345, Linux, Intel i7-1355U (12 threads), 2026-12-11:
+
+| Height | Walking: frames a second | gap p50 / p99 / max | CPU cores | bytes a second |
+|---|---|---|---|---|
+| 12 | 63.9 (718 frames, 11.2 s) | 15.7 / 16.8 / 18.3 ms | 0.289 | 10.4 M |
+| 7 | 64.1 (523 frames, 8.1 s) | 15.6 / 16.4 / 16.9 ms | 0.171 | 3.9 M |
+
+Measured where the bytes reach the terminal (a pty), not on a screen.
 
 ## Facts checked for the new text
 - MV credits: the YouTube description of https://www.youtube.com/watch?v=Ci_zad39Uhw (oEmbed: channel しぐれうい,
@@ -84,6 +96,8 @@ trusted, the installed copy turned off with `--settings`; nothing sent to the mo
   0.28 or later, Ghostty, or iTerm2 3.5 or later, run ...`; she is drawn in block characters, and the chat and the
   menu say so.
 - The menu in a 150-column window's dock is about 28 columns wide: the English labels wrap there as the Vietnamese did.
+- With `LC_ALL=vi_VN.UTF-8` the log says `language vi` and the menu reads `Cô bé ● hiện ○ ẩn`, `Cao`, `Ảnh thật`; with
+  `LANG=vi_VN.UTF-8` alone it stays English on this machine, whose `LC_ALL=C.UTF-8` comes first, as POSIX has it.
 
 ## Inside tmux (checked; the mod asks Claude there since 0.13.0)
 A tmux 3.4 pane started from `TERM_PROGRAM=ghostty TERM=xterm-ghostty KITTY_WINDOW_ID=7` sees `TERM=tmux-256color`,

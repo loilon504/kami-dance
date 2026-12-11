@@ -727,10 +727,10 @@ test('the menu marks each setting as set, and a press saves the choice', { optio
   // No choice of style: sextant is the one kept.
   expect(await ui.find({ key: 'style-sextant' })).toBeUndefined()
   expect(JSON.stringify(await ui.drawn())).not.toContain('Style')
-  expect(await buttonText(ui, 'show-on')).toContain('● shown')
+  expect(await buttonText(ui, 'show-on')).toContain('● on')
   expect(await buttonText(ui, 'show-on')).toContain('"autoFocus":true')
-  expect(await buttonText(ui, 'show-off')).toContain('○ hidden')
-  expect(await buttonText(ui, 'places-all')).toContain('● messages and diffs')
+  expect(await buttonText(ui, 'show-off')).toContain('○ off')
+  expect(await buttonText(ui, 'places-all')).toContain('● all')
   expect(JSON.stringify(await ui.drawn())).toContain('12 rows')
   // A look at her as set: block characters here, the sextant sprite of her height.
   expect(await ui.find({ key: 'preview-sextant-12' })).toBeDefined()
@@ -738,7 +738,7 @@ test('the menu marks each setting as set, and a press saves the choice', { optio
   await ui.press({ key: 'places-diffs' })
   expect(sets).toEqual([{ key: 'kami-dance.places', value: 'diffs' }])
   expect(await buttonText(ui, 'places-diffs')).toContain('● diffs')
-  expect(await buttonText(ui, 'places-all')).toContain('○ messages and diffs')
+  expect(await buttonText(ui, 'places-all')).toContain('○ all')
 
   await ui.press({ key: 'size-up' })
   expect(sets[1]).toEqual({ key: 'kami-dance.size', value: '13' })
@@ -797,7 +797,7 @@ test('under a Vietnamese locale the menu and /dance speak Vietnamese', async ($,
   on('fs.read', (_, e) => ({ value: spriteFile(e.path) }))
   const ui = await $.ui.mount({ ...SETTINGS_PANE, surface: 'terminal' })
   expect(await buttonText(ui, 'show-on')).toContain('● hiện')
-  expect(await buttonText(ui, 'places-all')).toContain('● tin nhắn và diff')
+  expect(await buttonText(ui, 'places-all')).toContain('● tất cả')
   expect(JSON.stringify(await ui.find({ key: 'close' }))).toContain('đóng')
   await ui.unmount()
   expect((await $.command.run(dance('9 giant'))).text).toContain('Cách dùng /dance')
@@ -875,6 +875,7 @@ test('inside tmux without passthrough she turns to sextants and says Claude Code
   await ui.redraw({ ...props, onScreen })
   expect(await ui.find({ type: 'Image' })).toBeUndefined()
   expect(lines).toHaveLength(1)
+  expect(lines[0]).toStartWith('kami-dance: ')
   expect(lines[0]).toContain('tmux set -g allow-passthrough on')
   expect(lines[0]).toContain('detach and attach')
   await ui.unmount()
@@ -882,6 +883,84 @@ test('inside tmux without passthrough she turns to sextants and says Claude Code
 
 // The engine's answer to a swap under herdr when Claude was not told to draw
 // pictures there (2.1.33x).
+test('the menu in a narrow pane puts each label above its choices', async ($, on) => {
+  on('fs.read', (_, e) => ({ value: spriteFile(e.path) }))
+  const ui = await $.ui.mount({
+    ...SETTINGS_PANE,
+    surface: 'terminal',
+    props: { ...SETTINGS_PANE.props, bodyColumns: 28 },
+  })
+  expect(await ui.find({ key: 'walk-off' })).toBeDefined()
+  expect(JSON.stringify(await ui.drawn())).toContain('"paddingLeft":2')
+  await ui.unmount()
+})
+
+test('the menu says when Claude is not in fullscreen mode, at full strength', async ($, on) => {
+  on('fs.read', (_, e) => ({ value: spriteFile(e.path) }))
+  const ui = await $.ui.mount({
+    ...SETTINGS_PANE,
+    surface: 'terminal',
+    viewport: { ...VIEW, isFullscreen: false },
+  })
+  const drawn = JSON.stringify(await ui.drawn())
+  expect(drawn).toContain('type /tui fullscreen')
+  expect(drawn).not.toContain('Smoothness')
+  await ui.unmount()
+})
+
+test('with Reduce motion on, the menu says she holds still instead of a Smoothness to come', async ($, on) => {
+  on('env.get', kitty)
+  on('settings.read', () => ({ value: { prefersReducedMotion: true } }))
+  const ui = await $.ui.mount({ ...SETTINGS_PANE, surface: 'terminal' })
+  const drawn = JSON.stringify(await ui.drawn())
+  expect(drawn).toContain('Reduce motion is on')
+  expect(drawn).not.toContain('Smoothness')
+  await ui.unmount()
+})
+
+test('with pictures forced on in a terminal it does not know, the menu says they are forced', async ($, on) => {
+  on('env.get', (_, e) => ({ value: e.name === 'CLAUDE_CODE_FORCE_TERMINAL_IMAGES' ? '1' : undefined }))
+  const ui = await $.ui.mount({ ...SETTINGS_PANE, surface: 'terminal' })
+  expect(JSON.stringify(await ui.drawn())).toContain('Pictures are forced on')
+  await ui.unmount()
+})
+
+test('in Windows Terminal the menu names it and says which font draws her', async ($, on) => {
+  on('env.get', (_, e) => ({ value: e.name === 'WT_SESSION' ? 'abc' : undefined }))
+  on('fs.read', (_, e) => ({ value: spriteFile(e.path) }))
+  const ui = await $.ui.mount({ ...SETTINGS_PANE, surface: 'terminal' })
+  const drawn = JSON.stringify(await ui.drawn())
+  expect(drawn).toContain('This terminal (Windows Terminal)')
+  expect(drawn).toContain('Cascadia Mono')
+  await ui.unmount()
+})
+
+for (const [args, says] of [
+  ['20', '“20” isn\'t a height: 3 to 15.'],
+  ['giant', '“giant” isn\'t a /dance word.'],
+  ['on off', 'Give one height and one of on, off.'],
+]) {
+  test(`/dance ${args} says what was wrong before how to use it`, async $ => {
+    const { text } = await $.command.run(dance(args ?? ''))
+    expect(text).toStartWith(says ?? '')
+    expect(text).toContain('How to use /dance')
+  })
+}
+
+test('the smallest height pressed smaller says so', { options: { size: '3' } }, async ($, on) => {
+  on('fs.read', (_, e) => ({ value: spriteFile(e.path) }))
+  const toasts: string[] = []
+  on('ui.toast', (_, e) => {
+    toasts.push(e.text)
+
+    return { value: undefined }
+  })
+  const ui = await $.ui.mount({ ...SETTINGS_PANE, surface: 'terminal' })
+  await ui.press({ key: 'size-down' })
+  expect(toasts).toEqual(['kami-dance: 3 rows is the smallest.'])
+  await ui.unmount()
+})
+
 const HERDR_REFUSAL =
   'the Image draws its alt here: the terminal draws neither kitty placeholder images (env: terminal=herdr, ' +
   'not asked yet) nor iTerm2 inline images (yes only on an XTVERSION reply naming iTerm2 3.5 or later)'
@@ -919,6 +998,7 @@ test('under herdr, where Claude draws her picture’s alt, she turns to sextants
   expect(await ui.find({ type: 'Image' })).toBeUndefined()
   expect(JSON.stringify(await ui.drawn({ in: 'dancer' }))).toContain('▀')
   expect(lines).toHaveLength(1)
+  expect(lines[0]).toStartWith('kami-dance: ')
   expect(lines[0]).toContain('"CLAUDE_CODE_FORCE_TERMINAL_IMAGES": "1"')
   expect(lines[0]).toContain('~/.claude/settings.json')
 
@@ -1478,5 +1558,35 @@ test('a diff whose rows do not match its patch hosts nobody', async ($, on) => {
   })
   await ui.redraw({ ...props, tool_use_id: 'toolu_2', onScreen: { first: 0, last: 29, of: 30 } })
   expect(JSON.stringify(await ui.drawn())).not.toContain('Client')
+  await ui.unmount()
+})
+
+test('in an iTerm2 Claude does not draw in, she says to update it, in Claude’s words without its lead', async ($, on) => {
+  const clock = mock.clock(on)
+  on('env.get', (_, e) => ({ value: e.name === 'TERM_PROGRAM' ? 'iTerm.app' : undefined }))
+  on('fs.read', (_, e) => ({ value: spriteFile(e.path) }))
+  on('ui.blit', () => ({ value: { deny: HERDR_REFUSAL } }))
+  const lines: string[] = []
+  on('ui.log', (_, e) => {
+    lines.push(e.text)
+
+    return { value: undefined }
+  })
+  const props = { text: TEXT, isFirstOfReply: true }
+  const ui = await $.ui.mount({
+    plugin: 'kami-dance',
+    surface: 'terminal',
+    component: 'AssistantMessage',
+    requestId: 'msg-iterm',
+    viewport: VIEW,
+    props,
+  })
+  const onScreen = { first: 0, last: LAID_OUT - 1, of: LAID_OUT }
+  await ui.redraw({ ...props, onScreen })
+  await clock.advance(1000)
+  await ui.redraw({ ...props, onScreen })
+  expect(lines).toHaveLength(1)
+  expect(lines[0]).toContain('update iTerm2')
+  expect(lines[0]).not.toContain('draws its alt')
   await ui.unmount()
 })

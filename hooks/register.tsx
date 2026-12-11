@@ -199,8 +199,8 @@ const SETTINGS: Setting[] = [
     field: 'show',
     label: { en: 'Dancer', vi: 'Cô bé' },
     choices: [
-      { value: 'on', label: { en: 'shown', vi: 'hiện' } },
-      { value: 'off', label: { en: 'hidden', vi: 'ẩn' } },
+      { value: 'on', label: { en: 'on', vi: 'hiện' } },
+      { value: 'off', label: { en: 'off', vi: 'ẩn' } },
     ],
   },
   {
@@ -212,7 +212,7 @@ const SETTINGS: Setting[] = [
     field: 'pictures',
     label: { en: 'Pictures', vi: 'Ảnh thật' },
     choices: [
-      { value: 'auto', label: { en: 'where the terminal can', vi: 'khi terminal vẽ được' } },
+      { value: 'auto', label: { en: 'auto', vi: 'tự động' } },
       { value: 'off', label: { en: 'off', vi: 'tắt' } },
     ],
   },
@@ -220,7 +220,7 @@ const SETTINGS: Setting[] = [
     field: 'places',
     label: { en: 'Dances in', vi: 'Nhảy ở' },
     choices: [
-      { value: 'all', label: { en: 'messages and diffs', vi: 'tin nhắn và diff' } },
+      { value: 'all', label: { en: 'all', vi: 'tất cả' } },
       { value: 'messages', label: { en: 'messages', vi: 'tin nhắn' } },
       { value: 'diffs', label: { en: 'diffs', vi: 'diff' } },
     ],
@@ -230,15 +230,15 @@ const SETTINGS: Setting[] = [
     label: { en: 'Walking', vi: 'Đi lại' },
     choices: [
       { value: 'on', label: { en: 'on', vi: 'có' } },
-      { value: 'off', label: { en: 'dances in place', vi: 'đứng yên' } },
+      { value: 'off', label: { en: 'off', vi: 'không' } },
     ],
   },
   {
     field: 'autoTheme',
-    label: { en: 'Auto theme', vi: 'Theme auto' },
+    label: { en: 'Background', vi: 'Nền' },
     choices: [
-      { value: 'light', label: { en: 'light background', vi: 'nền sáng' } },
-      { value: 'dark', label: { en: 'dark background', vi: 'nền tối' } },
+      { value: 'light', label: { en: 'light', vi: 'sáng' } },
+      { value: 'dark', label: { en: 'dark', vi: 'tối' } },
     ],
   },
 ]
@@ -252,6 +252,8 @@ const DEFAULTS: Settings = {
 }
 // Columns of the menu's labels, the widest and a gap.
 const LABEL_COLS = 12
+// Under this many columns the menu puts each label above its choices.
+const NARROW_COLS = 40
 
 // The settings `options` hold, a value no row offers taken as its default.
 function settingsOf(options: Readonly<Record<string, unknown>>): Settings {
@@ -266,30 +268,23 @@ function settingsOf(options: Readonly<Record<string, unknown>>): Settings {
   return settings
 }
 
-function choiceOf(field: Field, value: string, lang: Lang): string {
-  const choice = SETTINGS.find(setting => setting.field === field)?.choices.find(choice => choice.value === value)
-
-  return choice?.label[lang] ?? value
-}
-
 const DANCE_HELP: Words = {
   en: [
     'How to use /dance:',
-    '  /dance               open the settings: shown or hidden, height, real pictures,',
-    '                       where she dances, walking, a diff\'s ground under the auto',
-    '                       theme (type it again to close)',
+    '  /dance               open her settings (type it again to close)',
     '  /dance on | off      show, hide her',
     '  /dance 6             6 rows tall (3 to 15)',
     '  /dance on 6          both',
+    'Pictures, where she dances, walking and the background are set in the menu.',
     'Settings are saved for every later session.',
   ].join('\n'),
   vi: [
     'Cách dùng /dance:',
-    '  /dance               mở bảng cài đặt: hiện hay ẩn, cao, ảnh thật, nhảy ở đâu,',
-    '                       đi lại, nền diff khi theme auto (gõ lại để đóng)',
+    '  /dance               mở bảng cài đặt (gõ lại để đóng)',
     '  /dance on | off      hiện, ẩn cô bé',
     '  /dance 6             cao 6 dòng (3 đến 15)',
     '  /dance on 6          cả hai',
+    'Ảnh thật, nơi cô nhảy, đi lại và nền đổi trong bảng cài đặt.',
     'Cài đặt được lưu, dùng cho mọi phiên sau.',
   ].join('\n'),
 }
@@ -820,8 +815,16 @@ type Kami = {
   sent: { drawing: number; x: number; pngs: Map<string, string> } | null
   denies: number
   isRedrawing: boolean
-  // TERM_PROGRAM, which words the fix when pictures are refused.
+  // TERM_PROGRAM and TERM, which word the fix when pictures are refused and
+  // name the terminal in the menu; Windows Terminal (WT_SESSION), which has
+  // no TERM_PROGRAM; pictures forced on (CLAUDE_CODE_FORCE_TERMINAL_IMAGES)
+  // in a terminal not known to draw them.
   program: string | undefined
+  term: string | undefined
+  isWindowsTerminal: boolean
+  isForced: boolean
+  // A drawing said Claude is not in fullscreen mode, where she cannot dance.
+  isClassic: boolean
   // A background session (claude --bg): she is drawn in sextants.
   isBackground: boolean
   // A swap was taken: the terminal draws her pictures.
@@ -908,19 +911,21 @@ function note(k: Kami, line: string) {
 // forced or not: a viewer that attaches to it may get the byte stream from
 // the middle of a picture's escape and print its base64 as text (2.1.334:
 // 3 attaches in 16 did).
-function seesPictures(k: Kami, [kitty, term, program, forced, kind]: (string | undefined)[]): boolean {
-  k.program = program
+function seesPictures(k: Kami, [kitty, term, program, forced, kind, wt]: (string | undefined)[]): boolean {
+  k.program = program || undefined
+  k.term = term || undefined
+  k.isWindowsTerminal = Boolean(wt)
   k.isBackground = kind?.trim() === 'bg'
-  const yes =
-    !k.isBackground &&
-    (Boolean(kitty) ||
-      (term ?? '').includes('kitty') ||
-      term === 'xterm-ghostty' ||
-      program === 'ghostty' ||
-      program === 'iTerm.app' ||
-      program === 'herdr' ||
-      program === 'tmux' ||
-      Boolean(forced))
+  const isKnown =
+    Boolean(kitty) ||
+    (term ?? '').includes('kitty') ||
+    term === 'xterm-ghostty' ||
+    program === 'ghostty' ||
+    program === 'iTerm.app' ||
+    program === 'herdr' ||
+    program === 'tmux'
+  k.isForced = !isKnown && Boolean(forced)
+  const yes = !k.isBackground && (isKnown || Boolean(forced))
   note(
     k,
     `pictures: ${yes} (TERM ${term ?? '-'}, TERM_PROGRAM ${program ?? '-'}, forced ${forced ?? '-'}, ` +
@@ -1042,7 +1047,12 @@ async function saveSettings(
     const key = keyOf(field)
     const answer =
       key === undefined
-        ? { deny: say(k, { en: 'no such settings row', vi: 'không thấy dòng cài đặt' }) }
+        ? {
+            deny: say(k, {
+              en: 'Claude has no /config row for it. Restart Claude, or update the mod: claude plugin update kami-dance@kami-dance',
+              vi: 'Claude không có dòng /config cho nó. Mở lại Claude, hoặc cập nhật mod: claude plugin update kami-dance@kami-dance',
+            }),
+          }
         : await $.config.set({ key, value })
     if (answer.deny !== undefined) {
       for (const [left] of changes.slice(i)) {
@@ -1093,7 +1103,17 @@ function pictureFix(k: Kami): string {
     })
   }
 
-  return say(k, { en: `Claude says: ${refusal?.deny ?? '?'}`, vi: `Claude trả lời: ${refusal?.deny ?? '?'}` })
+  // Claude's reason, without the words for what it does instead (it draws
+  // the picture's alt), which name its own element.
+  const reason = (refusal?.deny ?? '?').replace(/^the Image draws its alt here:\s*/i, '')
+  if (k.program === 'iTerm.app') {
+    return say(k, {
+      en: `In iTerm2, Claude draws pictures from version 3.5 on: update iTerm2, then restart Claude. Claude says: ${reason}`,
+      vi: `Trong iTerm2, Claude vẽ ảnh từ bản 3.5: cập nhật iTerm2 rồi mở lại Claude. Claude trả lời: ${reason}`,
+    })
+  }
+
+  return say(k, { en: `Claude says: ${reason}`, vi: `Claude trả lời: ${reason}` })
 }
 
 // The engine drew her picture's alt: from now on she is drawn in sextants,
@@ -1117,8 +1137,8 @@ function refusePictures($: EngineInterface, k: Kami, answer: Refusal) {
   note(k, `pictures refused, sextants instead: ${answer.deny ?? '-'}${answer.fix ? ` (${answer.fix})` : ''}`)
   $.ui.log(
     say(k, {
-      en: `Claude doesn't draw pictures here, so she is drawn in block characters. ${pictureFix(k)}`,
-      vi: `Claude không vẽ ảnh ở đây, nên cô được vẽ bằng ký tự khối. ${pictureFix(k)}`,
+      en: `kami-dance: Claude doesn't draw pictures here, so she is drawn in block characters. ${pictureFix(k)}`,
+      vi: `kami-dance: Claude không vẽ ảnh ở đây, nên cô được vẽ bằng ký tự khối. ${pictureFix(k)}`,
     }),
   )
   $.ui.invalidate('ui.render')
@@ -1249,6 +1269,7 @@ function terminalSeesPictures($: EngineInterface, k: Kami): Promise<boolean> {
     $.env.get('TERM_PROGRAM'),
     $.env.get('CLAUDE_CODE_FORCE_TERMINAL_IMAGES'),
     $.env.get('CLAUDE_CODE_SESSION_KIND'),
+    $.env.get('WT_SESSION'),
   ]).then(
     values => seesPictures(k, values),
     () => false,
@@ -1266,6 +1287,7 @@ async function picturesOf($: EngineInterface, k: Kami): Promise<boolean> {
 // Whether she can be drawn in this terminal, and how; starts her clock.
 async function lookFor($: EngineInterface, k: Kami, viewport: Drawing['viewport']): Promise<Look | null> {
   if (viewport?.isFullscreen === false) {
+    k.isClassic = true
     if (!k.hasWarned) {
       k.hasWarned = true
       await languageOf($, k)
@@ -1930,6 +1952,10 @@ export const register: Register = (on, options) => {
     denies: 0,
     isRedrawing: false,
     program: undefined,
+    term: undefined,
+    isWindowsTerminal: false,
+    isForced: false,
+    isClassic: false,
     isBackground: false,
     isDrawn: false,
     refusal: null,
@@ -1985,19 +2011,34 @@ export const register: Register = (on, options) => {
         rows: 24,
         columns: 60,
       })
+      const classic = k.isClassic
+        ? say(k, {
+            en: ' She only dances in fullscreen mode: type /tui fullscreen.',
+            vi: ' Cô chỉ nhảy ở chế độ toàn màn hình: gõ /tui fullscreen.',
+          })
+        : ''
 
       return {
-        text: say(k, {
-          en: 'Opened the dancer’s settings. Tab or the arrow keys move, Enter picks, Esc or /dance closes.',
-          vi: 'Đã mở bảng cài đặt của cô bé. Tab hoặc mũi tên để đi, Enter để chọn, Esc hoặc /dance để đóng.',
-        }),
+        text:
+          say(k, {
+            en: 'Opened the dancer’s settings. Tab or the arrow keys move, Enter picks, Esc or /dance closes.',
+            vi: 'Đã mở bảng cài đặt của cô bé. Tab hoặc mũi tên để đi, Enter để chọn, Esc hoặc /dance để đóng.',
+          }) + classic,
       }
     }
     const sizes = words.filter(word => SIZES.includes(word))
     const shows: string[] = words.filter(word => word === 'on' || word === 'off')
     const unknown = words.filter(word => !sizes.includes(word) && !shows.includes(word))
     if (unknown.length > 0 || sizes.length > 1 || shows.length > 1) {
-      return { text: say(k, DANCE_HELP) }
+      const word = unknown[0]
+      const what =
+        word === undefined
+          ? say(k, { en: 'Give one height and one of on, off.', vi: 'Cho một chiều cao và một trong on, off.' })
+          : /^\d+$/.test(word)
+            ? say(k, { en: `“${word}” isn't a height: 3 to 15.`, vi: `“${word}” không phải chiều cao: 3 đến 15.` })
+            : say(k, { en: `“${word}” isn't a /dance word.`, vi: `“${word}” không phải từ của /dance.` })
+
+      return { text: `${what}\n${say(k, DANCE_HELP)}` }
     }
     const before = { ...k.settings, ...k.pending }
     const deny = await saveSettings($, k, { show: shows[0], size: sizes[0] })
@@ -2006,9 +2047,12 @@ export const register: Register = (on, options) => {
     }
     const now = { ...k.settings, ...k.pending }
     if (sizes.length === 0) {
-      const shown = choiceOf('show', now.show, k.lang)
-
-      return { text: say(k, { en: `The dancer: ${shown}`, vi: `Cô bé nhảy múa: ${shown}` }) }
+      return {
+        text:
+          now.show === 'off'
+            ? say(k, { en: 'She is hidden; /dance on brings her back.', vi: 'Cô bé đã ẩn; /dance on để hiện lại.' })
+            : say(k, { en: 'She is shown.', vi: 'Cô bé đã hiện.' }),
+      }
     }
     if (now.size === before.size) {
       return { text: say(k, { en: `She is already ${now.size} rows tall.`, vi: `Cô bé đã cao ${now.size} dòng.` }) }
@@ -2038,23 +2082,32 @@ export const register: Register = (on, options) => {
       const value = now[setting.field]
       if (setting.field === 'size') {
         const at = SIZES.indexOf(value)
+        // Past the ends a press says where they are.
         const step = (by: number) => {
           const to = SIZES[at + by]
-          return to === undefined ? () => undefined : pick('size', to)
+          const end =
+            by < 0
+              ? { en: 'kami-dance: 3 rows is the smallest.', vi: 'kami-dance: 3 dòng là thấp nhất.' }
+              : { en: 'kami-dance: 15 rows is the tallest.', vi: 'kami-dance: 15 dòng là cao nhất.' }
+          return to === undefined ? () => void $.ui.toast(say(k, end), { timeoutMs: 4000 }) : pick('size', to)
         }
 
         return (
-          <Box flexDirection="row" columnGap={1}>
+          <Box flexDirection="row" flexWrap="wrap" columnGap={1}>
             <Button key="size-down" dimColor={at <= 0} onPress={step(-1)}>
               −
             </Button>
-            <Text color={STAND_COLOR} bold>
-              {say(k, { en: `${value} rows`, vi: `${value} dòng` })}
-            </Text>
+            <Box flexShrink={0}>
+              <Text color={STAND_COLOR} bold>
+                {say(k, { en: `${value} rows`, vi: `${value} dòng` })}
+              </Text>
+            </Box>
             <Button key="size-up" dimColor={at >= SIZES.length - 1} onPress={step(1)}>
               +
             </Button>
-            <Text dimColor>{say(k, { en: '(3 to 15)', vi: '(3 đến 15)' })}</Text>
+            <Box flexShrink={0}>
+              <Text dimColor>{say(k, { en: '(3 to 15)', vi: '(3 đến 15)' })}</Text>
+            </Box>
           </Box>
         )
       }
@@ -2085,16 +2138,26 @@ export const register: Register = (on, options) => {
       )
     }
 
+    // In a narrow pane (a dock beside the chat) each label sits above its
+    // choices, so the choices keep the width.
+    const isNarrow = (e.props.bodyColumns ?? 60) < NARROW_COLS
     const rows = (
       <Box flexDirection="column">
-        {SETTINGS.map((setting, i) => (
-          <Box flexDirection="row">
-            <Box width={LABEL_COLS} flexShrink={0}>
+        {SETTINGS.map((setting, i) =>
+          isNarrow ? (
+            <Box flexDirection="column">
               <Text bold>{setting.label[k.lang]}</Text>
+              <Box paddingLeft={2}>{control(setting, i === 0)}</Box>
             </Box>
-            {control(setting, i === 0)}
-          </Box>
-        ))}
+          ) : (
+            <Box flexDirection="row">
+              <Box width={LABEL_COLS} flexShrink={0}>
+                <Text bold>{setting.label[k.lang]}</Text>
+              </Box>
+              {control(setting, i === 0)}
+            </Box>
+          ),
+        )}
       </Box>
     )
     const buttons = (
@@ -2126,11 +2189,23 @@ export const register: Register = (on, options) => {
     const { Client, Image } = $.ui.resolve(e)
     const canPicture = await terminalSeesPictures($, k)
     const isPicture = canPicture && now.pictures !== 'off'
+    const isClassic = e.viewport?.isFullscreen === false || k.isClassic
+    const isStill =
+      k.still !== null || (await $.settings.read({ key: 'prefersReducedMotion' }).catch(() => undefined)) === true
+    const theme = await $.config.list().then(
+      list => String(list.find(row => row.key === 'theme')?.value ?? 'auto'),
+      () => 'auto',
+    )
     const check = k.isDrawn
       ? { en: 'Check: Claude took her picture.', vi: 'Kiểm tra: Claude đã nhận ảnh của cô.' }
       : { en: 'Check: asking Claude whether it sends pictures here…', vi: 'Kiểm tra: đang hỏi Claude có gửi ảnh cho nó không…' }
-    const drawnAs =
-      k.refusal !== null && now.pictures !== 'off'
+    const seen = k.isWindowsTerminal ? 'Windows Terminal' : (k.program ?? k.term)
+    const drawnAs = isClassic
+      ? say(k, {
+          en: 'Claude isn\'t in fullscreen mode, so she doesn\'t dance: type /tui fullscreen (Claude restarts and resumes).',
+          vi: 'Claude không ở chế độ toàn màn hình nên cô không nhảy: gõ /tui fullscreen (Claude mở lại và tiếp tục phiên).',
+        })
+      : k.refusal !== null && now.pictures !== 'off'
         ? say(k, {
             en: `Claude doesn't draw pictures here: she is drawn in block characters (sextants). ${pictureFix(k)}`,
             vi: `Claude không vẽ ảnh ở đây: cô được vẽ bằng ký tự khối (sextant). ${pictureFix(k)}`,
@@ -2141,13 +2216,22 @@ export const register: Register = (on, options) => {
                 en: `Inside tmux: a real picture where tmux passes it to the terminal outside. ${check.en}`,
                 vi: `Trong tmux: là ảnh thật nếu tmux chuyển ảnh ra terminal bên ngoài. ${check.vi}`,
               })
-            : say(k, {
-                en: `This terminal draws pictures, so she is a real picture. ${check.en}`,
-                vi: `Terminal này vẽ ảnh thật, nên cô là ảnh thật. ${check.vi}`,
-              })
+            : k.isForced
+              ? say(k, {
+                  en:
+                    'Pictures are forced on (CLAUDE_CODE_FORCE_TERMINAL_IMAGES): if she doesn\'t show below, this ' +
+                    `terminal can't draw them; set Pictures to off. ${check.en}`,
+                  vi:
+                    'Ảnh thật bị ép bật (CLAUDE_CODE_FORCE_TERMINAL_IMAGES): nếu bên dưới không thấy cô, terminal ' +
+                    `này không vẽ được ảnh; đặt Ảnh thật là tắt. ${check.vi}`,
+                })
+              : say(k, {
+                  en: `This terminal draws pictures, so she is a real picture. ${check.en}`,
+                  vi: `Terminal này vẽ ảnh thật, nên cô là ảnh thật. ${check.vi}`,
+                })
           : canPicture
             ? say(k, {
-                en: 'Real pictures off: she is drawn in block characters (sextants).',
+                en: 'Pictures off: she is drawn in block characters (sextants).',
                 vi: 'Ảnh thật tắt: cô được vẽ bằng ký tự khối (sextant).',
               })
             : k.isBackground
@@ -2160,38 +2244,52 @@ export const register: Register = (on, options) => {
                     '(claude attach), Claude có lúc in dữ liệu ảnh thành chữ.',
                 })
               : say(k, {
-                  en: 'This terminal doesn\'t draw pictures: she is drawn in block characters (sextants).',
-                  vi: 'Terminal này không vẽ ảnh thật: cô được vẽ bằng ký tự khối (sextant).',
+                  en:
+                    `This terminal${seen ? ` (${seen})` : ''} doesn't draw pictures: she is drawn in block ` +
+                    'characters (sextants). Ghostty, kitty, iTerm2 3.5 and herdr draw her as a picture.' +
+                    (k.isWindowsTerminal
+                      ? ' Boxes instead of her? Set the font to Cascadia Mono 2404.23 or later.'
+                      : ''),
+                  vi:
+                    `Terminal này${seen ? ` (${seen})` : ''} không vẽ ảnh thật: cô được vẽ bằng ký tự khối ` +
+                    '(sextant). Ghostty, kitty, iTerm2 3.5 và herdr vẽ cô bằng ảnh thật.' +
+                    (k.isWindowsTerminal
+                      ? ' Thấy ô vuông thay vì cô? Đặt font là Cascadia Mono 2404.23 trở lên.'
+                      : ''),
                 })
     const report = paceReport(k.pace)
-    const smoothness = !isPicture || k.refusal !== null
-      ? null
-      : report !== null
-        ? say(k, {
-            en:
-              `Smoothness while walking (last ${report.frames} frames): ${report.perSecond} frames a second sent ` +
-              `to Claude, which draws ~60 at most; the slowest 1% of frames ${report.gapP99} ms apart ` +
-              (report.gapP99 <= SMOOTH_GAP_MS
-                ? '(smooth: every frame Claude draws has a new picture)'
-                : '(machine busy: some frames Claude draws show the last picture again)') +
-              `; a frame takes ${report.makeP50} ms to make, the slowest 1% ${report.makeP99} ms.`,
-            vi:
-              `Độ mượt khi đi (${report.frames} khung gần nhất): ${report.perSecond} khung/giây gửi Claude, ` +
-              `Claude vẽ tối đa ~60; khung cách nhau chậm nhất 1%: ${report.gapP99} ms ` +
-              (report.gapP99 <= SMOOTH_GAP_MS
-                ? '(mượt: khung hình nào Claude vẽ cũng có ảnh mới)'
-                : '(máy bận: vài khung hình Claude vẽ lại ảnh cũ)') +
-              `; dựng một khung ${report.makeP50} ms, chậm nhất 1% ${report.makeP99} ms.`,
-          })
-        : now.walk === 'off'
+    const motion = isStill
+      ? say(k, {
+          en: 'Reduce motion is on (in /config): she holds one drawing and doesn\'t walk.',
+          vi: 'Reduce motion đang bật (trong /config): cô đứng yên trên một hình, không đi.',
+        })
+      : null
+    const isSmooth = report !== null && report.gapP99 <= SMOOTH_GAP_MS
+    const smoothness =
+      !isPicture || k.refusal !== null || isStill || isClassic
+        ? null
+        : report !== null
           ? say(k, {
-              en: 'Smoothness: walking is off and she dances in place, so there is nothing to measure.',
-              vi: 'Độ mượt: đi tắt, cô nhảy tại chỗ nên không đo.',
+              en:
+                `Smoothness, last ${report.frames} frames: ${report.perSecond} a second to Claude (it draws up ` +
+                `to ~60) · slowest 1% ${report.gapP99} ms apart, ` +
+                (isSmooth ? 'smooth' : 'machine busy: some frames repeat') +
+                ` · a frame made in ${report.makeP50} ms (slowest 1% ${report.makeP99} ms).`,
+              vi:
+                `Độ mượt, ${report.frames} khung gần nhất: ${report.perSecond} khung/giây gửi Claude (Claude vẽ ` +
+                `tối đa ~60) · chậm nhất 1% cách ${report.gapP99} ms, ` +
+                (isSmooth ? 'mượt' : 'máy bận: vài khung lặp lại') +
+                ` · dựng một khung ${report.makeP50} ms (chậm nhất 1% ${report.makeP99} ms).`,
             })
-          : say(k, {
-              en: 'Smoothness: measured while she walks; once she has walked in the chat, this fills in.',
-              vi: 'Độ mượt: đo khi cô đi; đợi cô đi một lượt trong chat, bảng tự cập nhật.',
-            })
+          : now.walk === 'off'
+            ? say(k, {
+                en: 'Smoothness: walking is off, so there is nothing to measure.',
+                vi: 'Độ mượt: đi tắt nên không đo.',
+              })
+            : say(k, {
+                en: 'Smoothness: measured once she has walked in the chat.',
+                vi: 'Độ mượt: đo khi cô đã đi một lượt trong chat.',
+              })
     const tall = Number(now.size) || 4
     let preview: RenderNode | null = null
     if (isPicture) {
@@ -2240,32 +2338,41 @@ export const register: Register = (on, options) => {
       }
     }
 
+    // How she is drawn here, then she herself, then the notes. A line that
+    // carries a fix is drawn at full strength.
+    const needsFix = isClassic || (k.refusal !== null && now.pictures !== 'off')
+
     return (
       <Box flexDirection="column">
         {rows}
         {buttons}
         {help}
+        <Box marginTop={1}>
+          <Text dimColor={!needsFix}>{drawnAs}</Text>
+        </Box>
+        {preview !== null && <Box marginTop={1}>{preview}</Box>}
         <Box flexDirection="column" marginTop={1}>
-          <Text dimColor>{drawnAs}</Text>
+          {motion !== null && <Text dimColor>{motion}</Text>}
           {smoothness !== null && <Text dimColor>{smoothness}</Text>}
+          {theme === 'auto' && (
+            <Text dimColor>
+              {say(k, {
+                en:
+                  'Background: under the auto theme Claude doesn\'t tell a mod whether the terminal is light or ' +
+                  'dark; pick the one it is, so the colours around her in a diff match.',
+                vi:
+                  'Nền: dưới theme auto, Claude không cho mod biết nền terminal sáng hay tối; chọn đúng để màu ' +
+                  'quanh cô trong diff khớp.',
+              })}
+            </Text>
+          )}
           <Text dimColor>
             {say(k, {
-              en:
-                'Auto theme: Claude doesn\'t tell a mod whether the terminal is light or dark; pick the one it is, ' +
-                'so the colours around her in a diff match.',
-              vi:
-                'Theme auto: Claude không cho mod biết nền terminal sáng hay tối; chọn đúng để màu quanh cô trong ' +
-                'diff khớp.',
-            })}
-          </Text>
-          <Text dimColor>
-            {say(k, {
-              en: 'Settings are saved for every later session; each change reloads the mod.',
-              vi: 'Cài đặt được lưu cho mọi phiên sau; mỗi lần đổi, mod nạp lại.',
+              en: 'Saved for every later session; each change reloads the mod.',
+              vi: 'Lưu cho mọi phiên sau; mỗi lần đổi, mod nạp lại.',
             })}
           </Text>
         </Box>
-        {preview !== null && <Box marginTop={1}>{preview}</Box>}
       </Box>
     )
   })
