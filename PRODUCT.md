@@ -61,9 +61,10 @@ fails below 58 frames a second.
 ## Capabilities and Constraints
 
 - Settings (each a `userConfig` entry in `.claude-plugin/plugin.json`, saved for every later session, each change
-  reloads the mod): show/hide; height 3 to 15 rows; real pictures auto/off; where she dances (messages and diffs,
-  messages only, diffs only); walking on/off; diff colours under the auto theme (light/dark). Quick commands:
-  `/dance on`, `/dance off`, `/dance 12`, `/dance on 12`.
+  reloads the mod). The `/dance` menu's choices are the same words as `/config`'s: Dancer on/off; Height 3 to 15
+  rows; Pictures auto/off; Dances in all/messages/diffs; Walking on/off; Background light/dark (the terminal's
+  background, for a diff's colours under the auto theme). Quick commands: `/dance on`, `/dance off`, `/dance 12`,
+  `/dance on 12`.
 - Terminal surface: monospaced cells, `Box`/`Text` layout, foreground and background colours, bold and dim; no
   pointer. Her spots need empty room (13 rows at height 12: 12 for her, 1 for the stand).
 - README surface: GitHub-flavoured Markdown as GitHub renders it (no custom CSS). The demo is an animated WebP
