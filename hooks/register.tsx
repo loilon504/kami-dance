@@ -1085,11 +1085,15 @@ function pictureFix(k: Kami): string {
     // Claude Code's own steps (2.1.345): set both now, detach and attach, restart.
     return say(k, {
       en:
-        'In tmux: run "tmux set -g allow-passthrough on" and "tmux set -g focus-events on", detach and attach tmux ' +
-        'again, then restart Claude. To keep them, add both lines, without "tmux", to ~/.tmux.conf.',
+        'In tmux: if tmux runs in kitty 0.28 or later, Ghostty, or iTerm2 3.5 or later, run "tmux set -g ' +
+        'allow-passthrough on" and "tmux set -g focus-events on", detach and attach tmux again, then restart ' +
+        'Claude; to keep them, add both lines, without "tmux", to ~/.tmux.conf. In other terminals, block ' +
+        'characters are what she can be.',
       vi:
-        'Trong tmux: chạy "tmux set -g allow-passthrough on" và "tmux set -g focus-events on", tách rồi gắn lại tmux ' +
-        '(detach, attach), rồi mở lại Claude. Để giữ, thêm hai dòng đó, bỏ chữ "tmux", vào ~/.tmux.conf.',
+        'Trong tmux: nếu tmux chạy trong kitty 0.28 trở lên, Ghostty, hoặc iTerm2 3.5 trở lên, chạy "tmux set -g ' +
+        'allow-passthrough on" và "tmux set -g focus-events on", tách rồi gắn lại tmux (detach, attach), rồi mở ' +
+        'lại Claude; để giữ, thêm hai dòng đó, bỏ chữ "tmux", vào ~/.tmux.conf. Ở terminal khác, cô chỉ có thể ' +
+        'là ký tự khối.',
     })
   }
   if (k.program === 'herdr') {
@@ -1147,7 +1151,10 @@ function refusePictures($: EngineInterface, k: Kami, answer: Refusal) {
 function blitAnswered($: EngineInterface, k: Kami, answer: Refusal) {
   if (answer.deny === undefined) {
     k.denies = 0
-    k.isDrawn = true
+    if (!k.isDrawn) {
+      k.isDrawn = true
+      $.ui.invalidate('ui.render')
+    }
     return
   }
   if (isAltRefusal(answer)) {
@@ -1975,8 +1982,14 @@ export const register: Register = (on, options) => {
     await languageOf($, k)
     await $.command.register({
       name: 'dance',
-      description: 'Open the dancing girl’s settings, or set them: on/off, height',
-      argumentHint: '[on|off] [3-15] (none: the settings menu)',
+      description: say(k, {
+        en: 'Open the dancing girl’s settings, or set them: on/off, height',
+        vi: 'Mở cài đặt của cô bé nhảy múa, hoặc đặt nhanh: on/off, chiều cao',
+      }),
+      argumentHint: say(k, {
+        en: '[on|off] [3-15] (none: the settings menu)',
+        vi: '[on|off] [3-15] (để trống: bảng cài đặt)',
+      }),
     })
     $.clock.every(2000, () => {
       const path = k.logPath
@@ -2025,6 +2038,9 @@ export const register: Register = (on, options) => {
             vi: 'Đã mở bảng cài đặt của cô bé. Tab hoặc mũi tên để đi, Enter để chọn, Esc hoặc /dance để đóng.',
           }) + classic,
       }
+    }
+    if (words.length === 1 && (words[0] === 'help' || words[0] === '?')) {
+      return { text: say(k, DANCE_HELP) }
     }
     const sizes = words.filter(word => SIZES.includes(word))
     const shows: string[] = words.filter(word => word === 'on' || word === 'off')
@@ -2141,18 +2157,28 @@ export const register: Register = (on, options) => {
     // In a narrow pane (a dock beside the chat) each label sits above its
     // choices, so the choices keep the width.
     const isNarrow = (e.props.bodyColumns ?? 60) < NARROW_COLS
+    const theme = await $.config.list().then(
+      list => String(list.find(row => row.key === 'theme')?.value ?? 'auto'),
+      () => 'auto',
+    )
+    // Background is read only under the auto theme (see the theme note below).
+    const isIdle = (setting: Setting) => setting.field === 'autoTheme' && theme !== 'auto'
     const rows = (
       <Box flexDirection="column">
         {SETTINGS.map((setting, i) =>
           isNarrow ? (
             <Box flexDirection="column">
-              <Text bold>{setting.label[k.lang]}</Text>
+              <Text bold={!isIdle(setting)} dimColor={isIdle(setting)}>
+                {setting.label[k.lang]}
+              </Text>
               <Box paddingLeft={2}>{control(setting, i === 0)}</Box>
             </Box>
           ) : (
             <Box flexDirection="row">
               <Box width={LABEL_COLS} flexShrink={0}>
-                <Text bold>{setting.label[k.lang]}</Text>
+                <Text bold={!isIdle(setting)} dimColor={isIdle(setting)}>
+                  {setting.label[k.lang]}
+                </Text>
               </Box>
               {control(setting, i === 0)}
             </Box>
@@ -2192,10 +2218,6 @@ export const register: Register = (on, options) => {
     const isClassic = e.viewport?.isFullscreen === false || k.isClassic
     const isStill =
       k.still !== null || (await $.settings.read({ key: 'prefersReducedMotion' }).catch(() => undefined)) === true
-    const theme = await $.config.list().then(
-      list => String(list.find(row => row.key === 'theme')?.value ?? 'auto'),
-      () => 'auto',
-    )
     const check = k.isDrawn
       ? { en: 'Check: Claude took her picture.', vi: 'Kiểm tra: Claude đã nhận ảnh của cô.' }
       : { en: 'Check: asking Claude whether it sends pictures here…', vi: 'Kiểm tra: đang hỏi Claude có gửi ảnh cho nó không…' }
@@ -2237,22 +2259,24 @@ export const register: Register = (on, options) => {
             : k.isBackground
               ? say(k, {
                   en:
-                    'Background session (claude --bg): she is drawn in block characters (sextants), because on ' +
-                    'attaching (claude attach) Claude sometimes prints a picture\'s data as text.',
+                    'Started with claude --bg: she is drawn in block characters (sextants), because on attaching ' +
+                    '(claude attach) Claude sometimes prints a picture\'s data as text.',
                   vi:
-                    'Phiên chạy ngầm (claude --bg): cô được vẽ bằng ký tự khối (sextant), vì khi gắn vào xem ' +
+                    'Phiên chạy bằng claude --bg: cô được vẽ bằng ký tự khối (sextant), vì khi gắn vào xem ' +
                     '(claude attach), Claude có lúc in dữ liệu ảnh thành chữ.',
                 })
               : say(k, {
                   en:
                     `This terminal${seen ? ` (${seen})` : ''} doesn't draw pictures: she is drawn in block ` +
-                    'characters (sextants). Ghostty, kitty, iTerm2 3.5 and herdr draw her as a picture.' +
+                    'characters (sextants). Ghostty, kitty, iTerm2 3.5 or later, and herdr (after one setting) ' +
+                    'draw her as a picture.' +
                     (k.isWindowsTerminal
                       ? ' Boxes instead of her? Set the font to Cascadia Mono 2404.23 or later.'
                       : ''),
                   vi:
                     `Terminal này${seen ? ` (${seen})` : ''} không vẽ ảnh thật: cô được vẽ bằng ký tự khối ` +
-                    '(sextant). Ghostty, kitty, iTerm2 3.5 và herdr vẽ cô bằng ảnh thật.' +
+                    '(sextant). Ghostty, kitty, iTerm2 3.5 trở lên, và herdr (sau một cài đặt) vẽ cô bằng ảnh ' +
+                    'thật.' +
                     (k.isWindowsTerminal
                       ? ' Thấy ô vuông thay vì cô? Đặt font là Cascadia Mono 2404.23 trở lên.'
                       : ''),
@@ -2271,13 +2295,13 @@ export const register: Register = (on, options) => {
         : report !== null
           ? say(k, {
               en:
-                `Smoothness, last ${report.frames} frames: ${report.perSecond} a second to Claude (it draws up ` +
-                `to ~60) · slowest 1% ${report.gapP99} ms apart, ` +
+                `Smoothness, last ${report.frames} frames: ${report.perSecond} a second to Claude (it shows ` +
+                `about 60) · slowest 1% ${report.gapP99} ms apart, ` +
                 (isSmooth ? 'smooth' : 'machine busy: some frames repeat') +
                 ` · a frame made in ${report.makeP50} ms (slowest 1% ${report.makeP99} ms).`,
               vi:
-                `Độ mượt, ${report.frames} khung gần nhất: ${report.perSecond} khung/giây gửi Claude (Claude vẽ ` +
-                `tối đa ~60) · chậm nhất 1% cách ${report.gapP99} ms, ` +
+                `Độ mượt, ${report.frames} khung gần nhất: ${report.perSecond} khung/giây gửi Claude (Claude hiện ` +
+                `khoảng 60) · chậm nhất 1% cách ${report.gapP99} ms, ` +
                 (isSmooth ? 'mượt' : 'máy bận: vài khung lặp lại') +
                 ` · dựng một khung ${report.makeP50} ms (chậm nhất 1% ${report.makeP99} ms).`,
             })
@@ -2311,7 +2335,10 @@ export const register: Register = (on, options) => {
           void $.ui.blit({ requestId: SETTINGS_PANE, key: 'preview', source }).then(
             answer => {
               if (answer.deny === undefined) {
-                k.isDrawn = true
+                if (!k.isDrawn) {
+                  k.isDrawn = true
+                  $.ui.invalidate('ui.render')
+                }
               } else if (isAltRefusal(answer)) {
                 refusePictures($, k, answer)
               }
@@ -2354,18 +2381,21 @@ export const register: Register = (on, options) => {
         <Box flexDirection="column" marginTop={1}>
           {motion !== null && <Text dimColor>{motion}</Text>}
           {smoothness !== null && <Text dimColor>{smoothness}</Text>}
-          {theme === 'auto' && (
-            <Text dimColor>
-              {say(k, {
-                en:
-                  'Background: under the auto theme Claude doesn\'t tell a mod whether the terminal is light or ' +
-                  'dark; pick the one it is, so the colours around her in a diff match.',
-                vi:
-                  'Nền: dưới theme auto, Claude không cho mod biết nền terminal sáng hay tối; chọn đúng để màu ' +
-                  'quanh cô trong diff khớp.',
-              })}
-            </Text>
-          )}
+          <Text dimColor>
+            {theme === 'auto'
+              ? say(k, {
+                  en:
+                    'Background: under the auto theme Claude doesn\'t tell a mod whether the terminal is light or ' +
+                    'dark; pick the one it is, so the colours around her in a diff match.',
+                  vi:
+                    'Nền: dưới theme auto, Claude không cho mod biết nền terminal sáng hay tối; chọn đúng để màu ' +
+                    'quanh cô trong diff khớp.',
+                })
+              : say(k, {
+                  en: `Background is used only under Claude's auto theme; yours is ${theme}.`,
+                  vi: `Nền chỉ dùng khi Claude để theme auto; theme của bạn là ${theme}.`,
+                })}
+          </Text>
           <Text dimColor>
             {say(k, {
               en: 'Saved for every later session; each change reloads the mod.',

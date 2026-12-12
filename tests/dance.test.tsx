@@ -895,6 +895,23 @@ test('the menu in a narrow pane puts each label above its choices', async ($, on
   await ui.unmount()
 })
 
+test('under a theme that is not auto, the menu dims Background and says why', async ($, on) => {
+  on('fs.read', (_, e) => ({ value: spriteFile(e.path) }))
+  on('config.list', () => theme('dark'))
+  const ui = await $.ui.mount({ ...SETTINGS_PANE, surface: 'terminal' })
+  const drawn = JSON.stringify(await ui.drawn())
+  expect(drawn).toContain("Background is used only under Claude's auto theme; yours is dark.")
+  expect(drawn).not.toContain('Background: under the auto theme')
+  await ui.unmount()
+})
+
+for (const args of ['help', '?']) {
+  test(`/dance ${args} shows how to use it, and no error`, async $ => {
+    const { text } = await $.command.run(dance(args))
+    expect(text).toStartWith('How to use /dance:')
+  })
+}
+
 test('the menu says when Claude is not in fullscreen mode, at full strength', async ($, on) => {
   on('fs.read', (_, e) => ({ value: spriteFile(e.path) }))
   const ui = await $.ui.mount({

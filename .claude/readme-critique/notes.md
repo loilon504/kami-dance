@@ -113,3 +113,21 @@ switched windows, so it was deleted unseen past that point. Film the menu only w
 Backs up only on the first run (`settings.json.bak` is kept), copies in Python after the JSON check. Run on throwaway
 homes: existing file (keys kept, backup made), second run (first backup kept), no file and empty file (created, no
 backup), invalid JSON (exit 1, file unchanged, no backup), restore with `mv` (original back).
+
+## Block characters: 12 drawings a second, measured (0.13.0)
+`blocks.webp` (filmed with 0.12.0) has 10.9 new frames a second, mostly 100 ms apart. The cause was in
+`hooks/dancer.tsx`: `surface.every(Math.round(1000 / 12))` (83 ms) on Claude's frame clock lands on the frame after,
+6 frames (100 ms) out of 5, so drawings came late and some were skipped (the drawing is picked by the clock). Now the
+callback looks every frame (`every(8)`, as pulse.tsx) and redraws only when the drawing changes.
+
+`tools/smoke.py --terminal plain --size 12 --seconds 25 --fresh-home`, Claude Code 2.1.346, the same laptop,
+2026-12-12; bursts of sextant output (reads within 8 ms grouped) after 5 s, so walking steps count too:
+
+| Run | Bursts a second | Most gaps | CPU cores | bytes a second |
+|---|---|---|---|---|
+| before, 1 | 11.13 | 88-103 ms (137 of 221) | 0.205 | 33.0 K |
+| before, 2 | 11.68 | 88-103 ms (135 of 233) | 0.212 | 34.7 K |
+| after, 1 | 13.31 | 72-87 ms (155 of 265) | 0.290 | 40.0 K |
+| after, 2 | 12.56 | 72-87 ms (140 of 250) | 0.190 | 36.3 K |
+
+CPU varies run to run as much as between the two; no cost seen.

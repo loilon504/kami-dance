@@ -21,7 +21,7 @@
     "pictures": {
       "type": "string",
       "title": "Real pictures",
-      "description": "auto: a real picture where the terminal draws one (Ghostty, kitty, iTerm2 3.5, herdr), sextant block characters elsewhere and in a background session (claude --bg); off: block characters everywhere, lighter on a machine with no graphics card",
+      "description": "auto: a real picture where the terminal draws one (Ghostty, kitty, iTerm2 3.5 or later, herdr with CLAUDE_CODE_FORCE_TERMINAL_IMAGES), sextant block characters elsewhere and in a background session (claude --bg); off: block characters everywhere, lighter on a machine with no graphics card",
       "options": ["auto", "off"],
       "default": "auto"
     },

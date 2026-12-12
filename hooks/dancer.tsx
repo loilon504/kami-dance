@@ -91,7 +91,11 @@ export default function Dancer(sprite: Sprite, surface: ClientSurface<State>) {
     // hooks module hears it ('still'), so she stops walking too; 'moving'
     // once they no longer ask.
     let wasStill = false
-    surface.every(Math.max(16, Math.round(1000 / sprite.fps)), () => {
+    // Looked at every frame (as pulse.tsx does), redrawn only when the
+    // drawing changes: a timer of 1000 / fps ms lands on the frame after,
+    // so at 12 a second most drawings came 100 ms apart and some were lost.
+    let shown = -1
+    surface.every(8, () => {
       if (surface.isMotionReduced !== wasStill) {
         wasStill = surface.isMotionReduced
         surface.post(wasStill ? 'still' : 'moving')
@@ -99,6 +103,12 @@ export default function Dancer(sprite: Sprite, surface: ClientSurface<State>) {
       if (wasStill) {
         return
       }
+      const now = globalThis.Date?.now?.()
+      const step = typeof now === 'number' ? Math.floor((now * sprite.fps) / 1000) : tick + 1
+      if (step === shown) {
+        return
+      }
+      shown = step
       tick += 1
       surface.setState({ tick })
     })
