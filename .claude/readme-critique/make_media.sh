@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Make the README's three extra pictures: docs/demo-still.webp (shown when the reader's system asks for reduced
+# Make the README's hero loop and its extra pictures: docs/demo-still.webp (shown when the reader's system asks for reduced
 # motion) and docs/demo-phone.webp (shown on screens 600 px wide or less), both from the film behind docs/demo.webp,
 # and docs/blocks.webp, from a new film with Real pictures off (sextant block characters).
 # Needs what make_demo.sh needs (commit ded73e6, .claude/readme/): GNOME on Wayland, Ghostty, gst-launch-1.0 with
@@ -14,6 +14,9 @@ blocks="${2:-.claude/work/readme-critique/blocks}"
 # left of the status glyph, from below the diff to above the input box.
 crop=430:336:450:236
 KAMI_FILM_OPTIONS='{"pictures": "off"}' python3 -I "$here/film.py" . 12 "$blocks" 12
+# The hero: 7 s of make_demo.sh's film (it cut 3.5-18.5 s, 7.1 MB), her walk and the screen scrolling up and back,
+# 3.3 MB; it starts and ends with the screen at the bottom, so the loop barely jumps.
+python3 -I "$here/encode.py" "$demo" 9.5 7 docs/demo.webp --quality 95 --kmin 30 --kmax 60
 python3 -I "$here/encode.py" "$blocks/film.mkv" 2.0 8.5 docs/blocks.webp --quality 90 --kmin 30 --kmax 60 --crop "$crop"
 python3 -I "$here/encode.py" "$demo" 3.5 4 docs/demo-phone.webp --quality 90 --kmin 30 --kmax 60 --crop "$crop"
 ffmpeg -v error -y -ss 9.5 -i "$demo" -frames:v 1 -c:v libwebp -quality 90 docs/demo-still.webp
