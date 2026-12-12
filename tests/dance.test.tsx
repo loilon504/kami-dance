@@ -634,10 +634,14 @@ test('/dance alone opens the settings menu with the keys, and closes it when ope
 
     return { value: undefined }
   })
-  expect((await $.command.run(dance(''))).text).toContain('Opened the dancer’s settings')
+  const open = await $.command.run(dance(''))
+  expect(open.text).toContain('Opened the dancer’s settings')
+  // The person's line alone: the model never reads it.
+  expect(open.isTextDisplayOnly).toBe(true)
   expect(opened).toHaveLength(1)
   expect(opened[0]).toMatchObject({ id: 'kami-settings', focus: true, closeOnEscape: true })
-  expect((await $.command.run(dance(''))).text).toContain('Closed')
+  // Closing says nothing, as Escape does.
+  expect((await $.command.run(dance(''))).text).toBeUndefined()
   expect(closed).toHaveLength(1)
 })
 
@@ -711,6 +715,7 @@ async function buttonText(ui: { find(query: { key: string }): Promise<unknown> }
 }
 
 test('the menu marks each setting as set, and a press saves the choice', { options: { size: '12' } }, async ($, on) => {
+  const clock = mock.clock(on)
   on('fs.read', (_, e) => ({ value: spriteFile(e.path) }))
   on('config.list', () => modRows({ ...ALL_ROWS, size: '12' }))
   const sets: { key: string; value: unknown }[] = []
@@ -736,10 +741,14 @@ test('the menu marks each setting as set, and a press saves the choice', { optio
   expect(await ui.find({ key: 'preview-sextant-12' })).toBeDefined()
 
   await ui.press({ key: 'places-diffs' })
-  expect(sets).toEqual([{ key: 'kami-dance.places', value: 'diffs' }])
+  // Drawn at once, written when no press follows.
   expect(await buttonText(ui, 'places-diffs')).toContain('● diffs')
   expect(await buttonText(ui, 'places-all')).toContain('○ all')
+  expect(sets).toHaveLength(0)
+  await clock.advance(400)
+  expect(sets).toEqual([{ key: 'kami-dance.places', value: 'diffs' }])
 
+  // Once written, the reload is on its way: a press is written at once.
   await ui.press({ key: 'size-up' })
   expect(sets[1]).toEqual({ key: 'kami-dance.size', value: '13' })
   expect(JSON.stringify(await ui.drawn())).toContain('13 rows')
@@ -760,10 +769,77 @@ test('a setting the engine refuses stays as it was, and says why', async ($, on)
 
     return { value: undefined }
   })
+  const clock = mock.clock(on)
   const ui = await $.ui.mount({ ...SETTINGS_PANE, surface: 'terminal' })
   await ui.press({ key: 'walk-off' })
+  await clock.advance(400)
   expect(toasts.join('\n')).toContain('locked by policy')
   expect(await buttonText(ui, 'walk-on')).toContain('● on')
+  // Said under the rows too, in place of the keys, until the next press.
+  let drawn = JSON.stringify(await ui.drawn())
+  expect(drawn).toContain("Couldn't save “Walking”: locked by policy")
+  expect(drawn).not.toContain('↑↓ move')
+  await ui.press({ key: 'places-diffs' })
+  drawn = JSON.stringify(await ui.drawn())
+  expect(drawn).not.toContain('locked by policy')
+  expect(drawn).toContain('↑↓ move')
+  await ui.unmount()
+})
+
+test('a setting fixed by claude --settings says where to change it', async ($, on) => {
+  on('fs.read', (_, e) => ({ value: spriteFile(e.path) }))
+  on('config.list', () => modRows(ALL_ROWS))
+  on('config.set', () => ({ deny: 'Set by --settings for this session (pluginConfigs)' }))
+  const clock = mock.clock(on)
+  const ui = await $.ui.mount({ ...SETTINGS_PANE, surface: 'terminal' })
+  await ui.press({ key: 'walk-off' })
+  await clock.advance(400)
+  const drawn = JSON.stringify(await ui.drawn())
+  expect(drawn).toContain('“Walking” is fixed for this session by claude --settings')
+  expect(drawn).not.toContain('pluginConfigs')
+  await ui.unmount()
+})
+
+test('a run of presses is written once, after the last', async ($, on) => {
+  const clock = mock.clock(on)
+  on('fs.read', (_, e) => ({ value: spriteFile(e.path) }))
+  on('config.list', () => modRows(ALL_ROWS))
+  const sets: { key: string; value: unknown }[] = []
+  on('config.set', (_, e) => {
+    sets.push({ key: e.key, value: e.value })
+
+    return { value: e.value }
+  })
+  const ui = await $.ui.mount({ ...SETTINGS_PANE, surface: 'terminal' })
+  for (let i = 0; i < 3; i++) {
+    await ui.press({ key: 'size-up' })
+    await clock.advance(150)
+  }
+  // Each press drawn at once, the height never going back.
+  expect(JSON.stringify(await ui.drawn())).toContain('7 rows')
+  expect(sets).toHaveLength(0)
+  await clock.advance(400)
+  expect(sets).toEqual([{ key: 'kami-dance.size', value: '7' }])
+  await ui.unmount()
+})
+
+test('leaving Claude with a press still waiting writes it', async ($, on) => {
+  mock.clock(on)
+  on('fs.read', (_, e) => ({ value: spriteFile(e.path) }))
+  on('config.list', () => modRows(ALL_ROWS))
+  const sets: { key: string; value: unknown }[] = []
+  on('config.set', (_, e) => {
+    sets.push({ key: e.key, value: e.value })
+
+    return { value: e.value }
+  })
+  // Core's answer beneath the mod's hook.
+  on('session.end', (_, e) => ({ sessionId: e.sessionId }))
+  const ui = await $.ui.mount({ ...SETTINGS_PANE, surface: 'terminal' })
+  await ui.press({ key: 'walk-off' })
+  expect(sets).toHaveLength(0)
+  await $.session.end({ reason: 'prompt_input_exit', sessionId: 's', resume: { id: 's' } })
+  expect(sets).toEqual([{ key: 'kami-dance.walk', value: 'off' }])
   await ui.unmount()
 })
 
@@ -772,7 +848,8 @@ test('the menu draws on every surface, its look at her in the terminal alone', a
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ ...SETTINGS_PANE, surface })
     expect(await ui.find({ key: 'walk-off' })).toBeDefined()
-    expect(await ui.find({ key: 'close' })).toBeDefined()
+    // The terminal's pane closes by its ✕, Escape and /dance: no button of its own.
+    expect(Boolean(await ui.find({ key: 'close' }))).toBe(surface !== 'terminal')
     expect(Boolean(await ui.find({ type: 'Client' }))).toBe(surface === 'terminal')
     await ui.unmount()
   }
@@ -797,8 +874,8 @@ test('under a Vietnamese locale the menu and /dance speak Vietnamese', async ($,
   on('fs.read', (_, e) => ({ value: spriteFile(e.path) }))
   const ui = await $.ui.mount({ ...SETTINGS_PANE, surface: 'terminal' })
   expect(await buttonText(ui, 'show-on')).toContain('● hiện')
-  expect(await buttonText(ui, 'places-all')).toContain('● tất cả')
-  expect(JSON.stringify(await ui.find({ key: 'close' }))).toContain('đóng')
+  expect(await buttonText(ui, 'places-all')).toContain('● mọi nơi')
+  expect(JSON.stringify(await ui.drawn())).toContain('Esc đóng')
   await ui.unmount()
   expect((await $.command.run(dance('9 giant'))).text).toContain('Cách dùng /dance')
 })
@@ -875,11 +952,69 @@ test('inside tmux without passthrough she turns to sextants and says Claude Code
   await ui.redraw({ ...props, onScreen })
   expect(await ui.find({ type: 'Image' })).toBeUndefined()
   expect(lines).toHaveLength(1)
-  expect(lines[0]).toStartWith('kami-dance: ')
-  expect(lines[0]).toContain('tmux set -g allow-passthrough on')
+  // Claude heads the line with the mod's name: the line does not say it again.
+  expect(lines[0]).toStartWith('Claude doesn\'t draw pictures here')
+  // On one row (Claude draws a newline in a chat line as a mark), the commands quoted.
+  expect(lines[0]).not.toContain('\n')
+  expect(lines[0]).toContain('"tmux set -g allow-passthrough on" and "tmux set -g focus-events on"')
   expect(lines[0]).toContain('detach and attach')
   await ui.unmount()
 })
+
+// Claude Code 2.1.346 says tmux in words, with no fix code; a probe answered by
+// a multiplexer names it. Each gets the mod's own steps, not Claude's run-on.
+for (const [name, deny, says] of [
+  [
+    'in words',
+    'the Image draws its alt here: tmux does not know which terminal is outside it, so Claude Code draws no ' +
+      'images here: attach tmux from kitty 0.28 or later, Ghostty, or iTerm2 3.5 or later, run `tmux set -g ' +
+      'allow-passthrough on` and `tmux set -g focus-events on`, detach and attach again, then restart Claude Code',
+    '"tmux set -g allow-passthrough on"',
+  ],
+  [
+    'by its probe',
+    'the Image draws its alt here: the terminal draws neither kitty placeholder images (probe: no reply to the ' +
+      'graphics query) nor iTerm2 inline images (probe: XTVERSION tmux 3.4)',
+    '"tmux set -g allow-passthrough on"',
+  ],
+  [
+    'as zellij by its probe',
+    'the Image draws its alt here: the terminal draws neither kitty placeholder images (probe: no reply to the ' +
+      'graphics query) nor iTerm2 inline images (probe: XTVERSION zellij 0.41)',
+    'Claude is running inside zellij',
+  ],
+] as const) {
+  test(`a multiplexer named ${name} gets its steps one command a line`, async ($, on) => {
+    const clock = mock.clock(on)
+    on('env.get', kitty)
+    on('fs.read', (_, e) => ({ value: spriteFile(e.path) }))
+    on('ui.blit', () => ({ value: { deny } }))
+    const lines: string[] = []
+    on('ui.log', (_, e) => {
+      lines.push(e.text)
+
+      return { value: undefined }
+    })
+    const props = { text: TEXT, isFirstOfReply: true }
+    const ui = await $.ui.mount({
+      plugin: 'kami-dance',
+      surface: 'terminal',
+      component: 'AssistantMessage',
+      requestId: `msg-${name}`,
+      viewport: VIEW,
+      props,
+    })
+    const onScreen = { first: 0, last: LAID_OUT - 1, of: LAID_OUT }
+    await ui.redraw({ ...props, onScreen })
+    await clock.advance(1000)
+    await ui.redraw({ ...props, onScreen })
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toContain(says)
+    expect(lines[0]).not.toContain('`')
+    expect(lines[0]).not.toContain('probe:')
+    await ui.unmount()
+  })
+}
 
 // The engine's answer to a swap under herdr when Claude was not told to draw
 // pictures there (2.1.33x).
@@ -895,13 +1030,155 @@ test('the menu in a narrow pane puts each label above its choices', async ($, on
   await ui.unmount()
 })
 
-test('under a theme that is not auto, the menu dims Background and says why', async ($, on) => {
+// Beside the chat she stands at the right of the rows, on her stand, where
+// she fits (the rows are 41 cells: 12 for labels, 29 for [ − ] 15 rows [ + ]
+// (3 to 15)); else under them at the right. The rows never move.
+test('beside the chat she stands at the right of the rows, on her stand', async ($, on) => {
+  on('fs.read', (_, e) => ({ value: spriteFile(e.path) }))
+  const ui = await $.ui.mount({ ...SETTINGS_PANE, surface: 'terminal' })
+  const drawn = JSON.stringify(await ui.drawn())
+  expect(await ui.find({ key: 'her' })).toBeDefined()
+  expect(drawn).toContain('▔▔▔▔')
+  expect(drawn).not.toContain('"justifyContent":"flex-end"')
+  // Her look comes before the keys and the notes.
+  expect(drawn.indexOf('preview-sextant-4')).toBeLessThan(drawn.indexOf('↑↓ move'))
+  expect(drawn.indexOf('↑↓ move')).toBeLessThan(drawn.indexOf('Saved for every later session'))
+  await ui.unmount()
+})
+
+test('in a dock too narrow for her beside the rows she stands under them', async ($, on) => {
+  on('fs.read', (_, e) => ({ value: spriteFile(e.path) }))
+  const ui = await $.ui.mount({
+    ...SETTINGS_PANE,
+    surface: 'terminal',
+    props: { ...SETTINGS_PANE.props, bodyColumns: 48 },
+  })
+  expect(await ui.find({ key: 'her' })).toBeDefined()
+  expect(JSON.stringify(await ui.drawn())).toContain('"justifyContent":"flex-end"')
+  await ui.unmount()
+})
+
+test('a tall real picture stands under the rows in a 60-cell dock', { options: { size: '12' } }, async ($, on) => {
+  on('env.get', kitty)
+  const ui = await $.ui.mount({ ...SETTINGS_PANE, surface: 'terminal' })
+  expect(JSON.stringify(await ui.find({ key: 'preview' }))).toContain('"columns":21')
+  expect(JSON.stringify(await ui.drawn())).toContain('"justifyContent":"flex-end"')
+  await ui.unmount()
+})
+
+// Above the prompt the pane has a few rows (6 in an 80 x 26 terminal): the
+// rows, her and a short line with the keys side by side, the notes left out.
+const INLINE = { ...SETTINGS_PANE.props, placement: 'inline' as const, bodyColumns: 78, scroll: { offset: 0, bodyRows: 6 } }
+
+test('above the prompt the rows, her and a short line sit side by side', async ($, on) => {
+  on('fs.read', (_, e) => ({ value: spriteFile(e.path) }))
+  const ui = await $.ui.mount({ ...SETTINGS_PANE, surface: 'terminal', props: INLINE })
+  const drawn = JSON.stringify(await ui.drawn())
+  expect(await ui.find({ key: 'her' })).toBeDefined()
+  expect(drawn).toContain('Block characters: this terminal')
+  // 26 cells beside her: the keys as far as they fit (the chat line above has them all).
+  expect(drawn).toContain('↑↓ move · ←→ change')
+  expect(drawn).toContain('"height":6')
+  expect(drawn).not.toContain('Saved for every later session')
+  expect(drawn).not.toContain('Ghostty, kitty')
+  await ui.unmount()
+})
+
+test('above the prompt she is left out where she is taller than its rows', { options: { size: '12' } }, async ($, on) => {
+  on('fs.read', (_, e) => ({ value: spriteFile(e.path) }))
+  const ui = await $.ui.mount({ ...SETTINGS_PANE, surface: 'terminal', props: INLINE })
+  expect(await ui.find({ key: 'her' })).toBeUndefined()
+  expect(JSON.stringify(await ui.drawn())).toContain('12 rows tall: see her in the chat.')
+  await ui.unmount()
+})
+
+test('above the prompt a refusal points to the fix in the chat, at full strength', async ($, on) => {
+  const clock = mock.clock(on)
+  on('env.get', tmuxEnv)
+  on('fs.read', (_, e) => ({ value: spriteFile(e.path) }))
+  on('ui.blit', () => ({ value: { deny: 'tmux holds images back', fix: 'tmux-passthrough' } }))
+  const ui = await $.ui.mount({ ...SETTINGS_PANE, surface: 'terminal', props: INLINE })
+  await clock.advance(1000)
+  await ui.redraw(INLINE)
+  const drawn = JSON.stringify(await ui.drawn())
+  expect(drawn).toContain('the fix is in the chat above')
+  expect(drawn).not.toContain('tmux set -g allow-passthrough on')
+  await ui.unmount()
+})
+
+test('beside the chat a tmux refusal gives the commands one a line', async ($, on) => {
+  const clock = mock.clock(on)
+  on('env.get', tmuxEnv)
+  on('fs.read', (_, e) => ({ value: spriteFile(e.path) }))
+  on('ui.blit', () => ({ value: { deny: 'tmux holds images back', fix: 'tmux-passthrough' } }))
+  const ui = await $.ui.mount({ ...SETTINGS_PANE, surface: 'terminal' })
+  await clock.advance(1000)
+  await ui.redraw(SETTINGS_PANE.props)
+  const drawn = JSON.stringify(await ui.drawn())
+  expect(drawn).toContain('\\n  tmux set -g allow-passthrough on\\n  tmux set -g focus-events on\\n')
+  await ui.unmount()
+})
+
+// 80 x 20 gives the pane above the prompt 4 rows: the notes name the rows out
+// of view, and keep to the window as it scrolls.
+test('above the prompt in 4 rows the notes name the settings out of view', async ($, on) => {
+  on('fs.read', (_, e) => ({ value: spriteFile(e.path) }))
+  on('config.list', () => theme('auto'))
+  const short = { ...INLINE, scroll: { offset: 0, bodyRows: 4 } }
+  const ui = await $.ui.mount({ ...SETTINGS_PANE, surface: 'terminal', props: short })
+  let drawn = JSON.stringify(await ui.drawn())
+  expect(drawn).toContain('↓ Walking, Terminal')
+  expect(drawn).not.toContain('↑ Dancer')
+  expect(await ui.find({ key: 'her' })).toBeUndefined()
+  await ui.redraw({ ...short, scroll: { offset: 2, bodyRows: 4 } })
+  drawn = JSON.stringify(await ui.drawn())
+  expect(drawn).toContain('↑ Dancer, Height')
+  expect(drawn).not.toContain('↓ Walking')
+  await ui.unmount()
+})
+
+test('under a theme that is not auto, the Terminal row says it is idle, with nothing to press', async ($, on) => {
   on('fs.read', (_, e) => ({ value: spriteFile(e.path) }))
   on('config.list', () => theme('dark'))
   const ui = await $.ui.mount({ ...SETTINGS_PANE, surface: 'terminal' })
   const drawn = JSON.stringify(await ui.drawn())
-  expect(drawn).toContain("Background is used only under Claude's auto theme; yours is dark.")
-  expect(drawn).not.toContain('Background: under the auto theme')
+  expect(drawn).toContain('used only with the auto theme')
+  expect(await ui.find({ key: 'autoTheme-light' })).toBeUndefined()
+  expect(await ui.find({ key: 'autoTheme-dark' })).toBeUndefined()
+  expect(drawn).not.toContain('Terminal: under the auto theme')
+  await ui.unmount()
+})
+
+// Her colour: the pale pink on a dark ground, the same hue deeper on a light
+// one (1.74:1 against 5.75:1 on the menu's #f5f5f5).
+for (const [name, accent, other] of [
+  ['light', '#a8336b', '#f2a6c8'],
+  ['light-daltonized', '#a8336b', '#f2a6c8'],
+  ['dark', '#f2a6c8', '#a8336b'],
+] as const) {
+  test(`under the ${name} theme the menu marks what is set in ${accent}`, async ($, on) => {
+    on('fs.read', (_, e) => ({ value: spriteFile(e.path) }))
+    on('config.list', () => theme(name))
+    const ui = await $.ui.mount({ ...SETTINGS_PANE, surface: 'terminal' })
+    expect(await buttonText(ui, 'show-on')).toContain(accent)
+    expect(JSON.stringify(await ui.drawn())).not.toContain(other)
+    await ui.unmount()
+  })
+}
+
+// Under the auto theme Claude does not say whether the terminal is light or
+// dark: what is set takes the terminal's own colour, bold beside its ●.
+test('under the auto theme the menu marks what is set without her colour', async ($, on) => {
+  on('fs.read', (_, e) => ({ value: spriteFile(e.path) }))
+  on('config.list', () => theme('auto'))
+  const ui = await $.ui.mount({ ...SETTINGS_PANE, surface: 'terminal' })
+  const set = await buttonText(ui, 'show-on')
+  expect(set).toContain('● on')
+  expect(set).toContain('"bold":true')
+  expect(set).not.toContain('#a8336b')
+  expect(set).not.toContain('#f2a6c8')
+  // Her stand keeps the pale pink it always had there.
+  expect(JSON.stringify(await ui.find({ key: 'her' }))).toContain('#f2a6c8')
   await ui.unmount()
 })
 
@@ -935,6 +1212,51 @@ test('with Reduce motion on, the menu says she holds still instead of a Smoothne
   await ui.unmount()
 })
 
+// Beside a row's choices, what she is where it is not what is set.
+test('the Pictures row says what she is here: blocks in a terminal without pictures', async ($, on) => {
+  on('fs.read', (_, e) => ({ value: spriteFile(e.path) }))
+  const ui = await $.ui.mount({ ...SETTINGS_PANE, surface: 'terminal' })
+  const drawn = JSON.stringify(await ui.drawn())
+  expect(drawn).toContain('· blocks')
+  expect(drawn).not.toContain('· real picture')
+  await ui.unmount()
+})
+
+test('the Pictures row says she is a real picture in kitty', async ($, on) => {
+  on('env.get', kitty)
+  const ui = await $.ui.mount({ ...SETTINGS_PANE, surface: 'terminal' })
+  expect(JSON.stringify(await ui.drawn())).toContain('· real picture')
+  await ui.unmount()
+})
+
+test('with Reduce motion on, Walking on says it is paused', async ($, on) => {
+  on('fs.read', (_, e) => ({ value: spriteFile(e.path) }))
+  on('settings.read', () => ({ value: { prefersReducedMotion: true } }))
+  const ui = await $.ui.mount({ ...SETTINGS_PANE, surface: 'terminal' })
+  expect(JSON.stringify(await ui.drawn())).toContain('· paused')
+  await ui.unmount()
+})
+
+test('with her hidden the menu shows no look at her and says how to bring her back', { options: { show: 'off' } }, async ($, on) => {
+  on('fs.read', (_, e) => ({ value: spriteFile(e.path) }))
+  const ui = await $.ui.mount({ ...SETTINGS_PANE, surface: 'terminal' })
+  const drawn = JSON.stringify(await ui.drawn())
+  expect(drawn).toContain('She is hidden: Dancer ● on brings her back.')
+  expect(await ui.find({ key: 'her' })).toBeUndefined()
+  expect(drawn).not.toContain('· blocks')
+  await ui.unmount()
+})
+
+test('each button is named for its row and says which choice is set', async ($, on) => {
+  on('fs.read', (_, e) => ({ value: spriteFile(e.path) }))
+  const ui = await $.ui.mount({ ...SETTINGS_PANE, surface: 'desktop' })
+  expect(await buttonText(ui, 'show-on')).toContain('Dancer: on, set')
+  expect(await buttonText(ui, 'show-off')).toContain('Dancer: off')
+  expect(await buttonText(ui, 'show-off')).not.toContain('off, set')
+  expect(await buttonText(ui, 'size-up')).toContain('Height 4 rows: one row taller')
+  await ui.unmount()
+})
+
 test('with pictures forced on in a terminal it does not know, the menu says they are forced', async ($, on) => {
   on('env.get', (_, e) => ({ value: e.name === 'CLAUDE_CODE_FORCE_TERMINAL_IMAGES' ? '1' : undefined }))
   const ui = await $.ui.mount({ ...SETTINGS_PANE, surface: 'terminal' })
@@ -954,8 +1276,8 @@ test('in Windows Terminal the menu names it and says which font draws her', asyn
 
 for (const [args, says] of [
   ['20', '“20” isn\'t a height: 3 to 15.'],
-  ['giant', '“giant” isn\'t a /dance word.'],
-  ['on off', 'Give one height and one of on, off.'],
+  ['giant', '/dance doesn\'t know “giant”.'],
+  ['on off', 'Use at most one height and one of on, off: /dance on 6.'],
 ]) {
   test(`/dance ${args} says what was wrong before how to use it`, async $ => {
     const { text } = await $.command.run(dance(args ?? ''))
@@ -974,7 +1296,7 @@ test('the smallest height pressed smaller says so', { options: { size: '3' } }, 
   })
   const ui = await $.ui.mount({ ...SETTINGS_PANE, surface: 'terminal' })
   await ui.press({ key: 'size-down' })
-  expect(toasts).toEqual(['kami-dance: 3 rows is the smallest.'])
+  expect(toasts).toEqual(['3 rows is the smallest.'])
   await ui.unmount()
 })
 
@@ -1015,7 +1337,7 @@ test('under herdr, where Claude draws her picture’s alt, she turns to sextants
   expect(await ui.find({ type: 'Image' })).toBeUndefined()
   expect(JSON.stringify(await ui.drawn({ in: 'dancer' }))).toContain('▀')
   expect(lines).toHaveLength(1)
-  expect(lines[0]).toStartWith('kami-dance: ')
+  expect(lines[0]).toStartWith('Claude doesn\'t draw pictures here')
   expect(lines[0]).toContain('"CLAUDE_CODE_FORCE_TERMINAL_IMAGES": "1"')
   expect(lines[0]).toContain('~/.claude/settings.json')
 
@@ -1432,9 +1754,12 @@ for (const cell of [
     on('env.get', kitty)
     withPictures(on)
     on('config.list', () => theme('light'))
-    on('state.get', (_, e) => ({
-      value: e.plugin === 'engine' && e.key === 'cellPixels' ? { value: cell, version: 1 } : { value: undefined, version: 0 },
-    }))
+    on('state.get', (_, e) => {
+      const ref: { plugin: string; key: string } = e
+      return {
+        value: ref.plugin === 'engine' && ref.key === 'cellPixels' ? { value: cell, version: 1 } : { value: undefined, version: 0 },
+      }
+    })
     const props = crossingProps()
     const ui = await $.ui.mount({
       plugin: 'kami-dance',

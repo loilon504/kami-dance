@@ -1,4 +1,4 @@
-import type { EngineInterface, Register, RenderNode } from 'claude-code'
+import type { EngineInterface, Register, RenderElement, RenderNode } from 'claude-code'
 import { type Layer, parsePack, parseRows, png, type Rows as CanvasRows } from './canvas'
 import { newPace, type Pace, paced, paceReport, paceStopped } from './pace'
 import { isWalking, pictureSpeed, type Walk, walkAt, walkMs } from './walk'
@@ -144,7 +144,19 @@ const DRIFT = 3
 // Strips her picture is cut into at most over a diff's coloured rows: each is
 // a picture the terminal decodes again on every frame.
 const STRIPS = 3
-const STAND_COLOR = '#f2a6c8'
+// Her colour, for her stand and for what is set in the menu: the pale pink
+// of her picture's stand on a dark ground, and the same hue deeper on a light
+// one, where the pale pink is 1.74:1 on the menu's #f5f5f5 (#a8336b: 5.75:1,
+// and as much under the focus, which swaps it with the ground).
+const ACCENTS = { dark: '#f2a6c8', light: '#a8336b' } as const
+type Ground = keyof typeof ACCENTS
+// The ground Claude draws on, where its theme says it (light,
+// light-daltonized, light-ansi are light). Under `auto` Claude does not say
+// it, and the Terminal row may be a default nobody picked: her pale pink, as
+// it always was.
+function groundOf(theme: string): Ground {
+  return theme.startsWith('light') ? 'light' : 'dark'
+}
 // A diff as the terminal draws it (2.1.329): each line is 5 columns of
 // indent, a space, its line number padded to the hunk's widest, a space and
 // its sign, then the code, wrapped hard where the red and green rows end, 7
@@ -182,7 +194,7 @@ type Settings = {
   pictures: string // auto: a real picture where the terminal draws one; off: block characters everywhere
   places: string // all, messages, diffs
   walk: string // on: she walks left and right; off: she dances in place
-  autoTheme: string // light, dark: the diff's colours under the `auto` theme
+  autoTheme: string // light, dark: the terminal's ground, for the diff's colours under the `auto` theme
 }
 type Field = keyof Settings
 // A line in each language the mod speaks: English, and Vietnamese where the
@@ -205,7 +217,7 @@ const SETTINGS: Setting[] = [
   },
   {
     field: 'size',
-    label: { en: 'Height', vi: 'Cao' },
+    label: { en: 'Height', vi: 'Chiều cao' },
     choices: SIZES.map(value => ({ value, label: { en: `${value} rows`, vi: `${value} dòng` } })),
   },
   {
@@ -220,7 +232,7 @@ const SETTINGS: Setting[] = [
     field: 'places',
     label: { en: 'Dances in', vi: 'Nhảy ở' },
     choices: [
-      { value: 'all', label: { en: 'all', vi: 'tất cả' } },
+      { value: 'all', label: { en: 'all', vi: 'mọi nơi' } },
       { value: 'messages', label: { en: 'messages', vi: 'tin nhắn' } },
       { value: 'diffs', label: { en: 'diffs', vi: 'diff' } },
     ],
@@ -235,7 +247,7 @@ const SETTINGS: Setting[] = [
   },
   {
     field: 'autoTheme',
-    label: { en: 'Background', vi: 'Nền' },
+    label: { en: 'Terminal', vi: 'Terminal' },
     choices: [
       { value: 'light', label: { en: 'light', vi: 'sáng' } },
       { value: 'dark', label: { en: 'dark', vi: 'tối' } },
@@ -254,6 +266,13 @@ const DEFAULTS: Settings = {
 const LABEL_COLS = 12
 // Under this many columns the menu puts each label above its choices.
 const NARROW_COLS = 40
+// Cells between the menu's rows, her and its notes.
+const STAGE_GAP = 2
+// The narrowest the notes beside the rows may be, above the prompt.
+const NOTE_MIN_COLS = 20
+// How long a press in the menu waits for the next before it is written: each
+// write reloads the mod, so a run of presses is one write and one reload.
+const SAVE_MS = 400
 
 // The settings `options` hold, a value no row offers taken as its default.
 function settingsOf(options: Readonly<Record<string, unknown>>): Settings {
@@ -268,6 +287,11 @@ function settingsOf(options: Readonly<Record<string, unknown>>): Settings {
   return settings
 }
 
+// A /dance line in the chat, for the person alone: the model never reads it.
+function shown(text: string): { text: string; isTextDisplayOnly: true } {
+  return { text, isTextDisplayOnly: true }
+}
+
 const DANCE_HELP: Words = {
   en: [
     'How to use /dance:',
@@ -275,7 +299,7 @@ const DANCE_HELP: Words = {
     '  /dance on | off      show, hide her',
     '  /dance 6             6 rows tall (3 to 15)',
     '  /dance on 6          both',
-    'Pictures, where she dances, walking and the background are set in the menu.',
+    'Pictures, where she dances, walking and the terminal\'s light or dark are set in the menu.',
     'Settings are saved for every later session.',
   ].join('\n'),
   vi: [
@@ -284,7 +308,7 @@ const DANCE_HELP: Words = {
     '  /dance on | off      hiện, ẩn cô bé',
     '  /dance 6             cao 6 dòng (3 đến 15)',
     '  /dance on 6          cả hai',
-    'Ảnh thật, nơi cô nhảy, đi lại và nền đổi trong bảng cài đặt.',
+    'Ảnh thật, nơi cô nhảy, đi lại và nền terminal sáng hay tối đổi trong bảng cài đặt.',
     'Cài đặt được lưu, dùng cho mọi phiên sau.',
   ].join('\n'),
 }
@@ -751,6 +775,19 @@ type Kami = {
   // their /config rows and drawn in the menu until the reload brings them.
   settings: Settings
   pending: Partial<Settings>
+  // A menu press waits SAVE_MS for the next before it is written (saveSoon).
+  saveTimer: { cancel: () => void } | null
+  // What this load has written, which its reload brings; once it has written,
+  // the reload is on its way, and a press is written at once: this load would
+  // not live to the end of a wait.
+  written: Partial<Settings>
+  hasWritten: boolean
+  // The last refusal to save, drawn under the menu's rows until the next press.
+  saveError: string | null
+  // The menu's element holding the keyboard (menuKey), null on Claude's own
+  // ✕ or before a move is heard; and whether the Terminal row has nothing to press.
+  menuFocus: string | null
+  isTerminalIdle: boolean
   size: string
   sites: Map<string, Site>
   log: string[]
@@ -785,6 +822,10 @@ type Kami = {
   picturesLoad?: Promise<boolean>
   // A diff's row colours under the theme, null where she does not know them.
   groundsLoad?: Promise<Grounds | null>
+  // Claude's theme, read once a load and again by each drawing of the menu,
+  // and the ground it draws on (groundOf), dark until it is read.
+  themeLoad?: Promise<string>
+  ground: Ground
   // Ticks of the clock in block characters, which time the asks for her next
   // window of the dance.
   frame: number
@@ -1014,31 +1055,46 @@ function setShown($: EngineInterface, k: Kami, isOn: boolean) {
   $.ui.invalidate('ui.render')
 }
 
-// Writes each of `wanted` that differs from what is set to the mod's /config
-// row, which reloads the mod with it. Meanwhile the menu draws it, and
-// showing, hiding and walking take it at once. Answers the first refusal, in
-// words, the settings after it left unwritten; else undefined.
-async function saveSettings(
-  $: EngineInterface,
-  k: Kami,
-  wanted: Partial<Record<Field, string | undefined>>,
-): Promise<string | undefined> {
+// Takes each of `wanted` that differs from what is set: the menu draws it,
+// and showing and hiding take it, at once. Answers whether one did.
+function stage($: EngineInterface, k: Kami, wanted: Partial<Record<Field, string | undefined>>): boolean {
   const now: Settings = { ...k.settings, ...k.pending }
-  const changes: [Field, string][] = []
+  let isChanged = false
   for (const { field } of SETTINGS) {
     const value = wanted[field]
     if (value !== undefined && value !== now[field]) {
-      changes.push([field, value])
       k.pending[field] = value
+      isChanged = true
     }
   }
-  if (changes.length === 0) {
-    return undefined
+  if (!isChanged) {
+    return false
   }
   if (wanted.show !== undefined) {
     setShown($, k, wanted.show !== 'off')
   }
   $.ui.invalidate('ui.render')
+
+  return true
+}
+
+// Writes each setting taken and not yet written to the mod's /config row,
+// which reloads the mod with it. Answers the first refusal, in words, the
+// settings after it left unwritten and as they were; else undefined.
+async function flush($: EngineInterface, k: Kami): Promise<string | undefined> {
+  k.saveTimer?.cancel()
+  k.saveTimer = null
+  const changes: [Field, string][] = []
+  for (const { field } of SETTINGS) {
+    const value = k.pending[field]
+    if (value !== undefined && value !== (k.written[field] ?? k.settings[field])) {
+      changes.push([field, value])
+      k.written[field] = value
+    }
+  }
+  if (changes.length === 0) {
+    return undefined
+  }
   const rows = await $.config.list().catch(() => [])
   const keyOf = (field: Field): string | undefined =>
     rows.find(row => row.key === `${$.plugin.name}.${field}`)?.key ??
@@ -1057,18 +1113,104 @@ async function saveSettings(
     if (answer.deny !== undefined) {
       for (const [left] of changes.slice(i)) {
         delete k.pending[left]
+        delete k.written[left]
       }
       setShown($, k, (k.pending.show ?? k.settings.show) !== 'off')
       $.ui.invalidate('ui.render')
       const label = SETTINGS.find(setting => setting.field === field)?.label[k.lang] ?? field
       note(k, `setting ${field}=${value} refused: ${answer.deny}`)
 
+      if (/--settings/.test(answer.deny)) {
+        return say(k, {
+          en: `“${label}” is fixed for this session by claude --settings: change it there, or start Claude without it.`,
+          vi: `“${label}” bị claude --settings giữ cố định trong phiên này: đổi ở đó, hoặc mở Claude không kèm nó.`,
+        })
+      }
+
       return say(k, { en: `Couldn't save “${label}”: ${answer.deny}`, vi: `Không lưu được “${label}”: ${answer.deny}` })
     }
+    k.hasWritten = true
     note(k, `setting ${field}=${value}`)
   }
 
   return undefined
+}
+
+// The menu's focus, kept in the session (types/kami-dance.d.ts) over the
+// reload a save brings.
+const MENU_FOCUS = { plugin: 'kami-dance', key: 'menuFocus' } as const
+
+// One row taller or shorter, from the menu; past the ends a toast says where
+// they are.
+function stepSize($: EngineInterface, k: Kami, by: number): void {
+  const to = SIZES[SIZES.indexOf(k.pending.size ?? k.settings.size) + by]
+  if (to === undefined) {
+    const end =
+      by < 0
+        ? { en: '3 rows is the smallest.', vi: '3 dòng là thấp nhất.' }
+        : { en: '15 rows is the tallest.', vi: '15 dòng là cao nhất.' }
+    $.ui.toast(say(k, end), { timeoutMs: 4000 })
+  } else {
+    saveSoon($, k, { size: to })
+  }
+}
+
+// The row of the menu an element of it sits in, -1 for none.
+function rowOfKey(key: string | null): number {
+  return key === null
+    ? -1
+    : SETTINGS.findIndex(setting =>
+        setting.field === 'size' ? key === 'size-down' || key === 'size-up' : key.startsWith(`${setting.field}-`),
+      )
+}
+
+// The one stop of a row: its set choice; the height's + (or its −, where the
+// focus is there already).
+function stopOf(k: Kami, setting: Setting): string {
+  if (setting.field === 'size') {
+    return k.menuFocus === 'size-down' ? 'size-down' : 'size-up'
+  }
+
+  return `${setting.field}-${k.pending[setting.field] ?? k.settings[setting.field]}`
+}
+
+// `/dance off`, `/dance 6`: taken and written at once, for the reply to say.
+async function saveSettings(
+  $: EngineInterface,
+  k: Kami,
+  wanted: Partial<Record<Field, string | undefined>>,
+): Promise<string | undefined> {
+  stage($, k, wanted)
+
+  return flush($, k)
+}
+
+// A press in the menu: taken at once, and written SAVE_MS after the last of a
+// run of presses, or at once where this load has written already. A refusal
+// is said in a toast, and under the menu's rows until the next press.
+function saveSoon($: EngineInterface, k: Kami, wanted: Partial<Record<Field, string>>): void {
+  if (k.saveError !== null) {
+    k.saveError = null
+    $.ui.invalidate('ui.render')
+  }
+  if (!stage($, k, wanted)) {
+    return
+  }
+  const write = async () => {
+    const deny = await flush($, k)
+    if (deny !== undefined) {
+      k.saveError = deny
+      $.ui.toast(deny, { timeoutMs: 8000 })
+      $.ui.invalidate('ui.render')
+    }
+  }
+  k.saveTimer?.cancel()
+  k.saveTimer = null
+  if (k.hasWritten) {
+    void write()
+  } else {
+    k.saveTimer = $.clock.after(SAVE_MS, () => void write())
+  }
 }
 
 // The engine draws a picture's alt where it sends the terminal no pictures:
@@ -1078,22 +1220,36 @@ function isAltRefusal(answer: Refusal): boolean {
   return answer.fix === 'tmux-passthrough' || /draws its alt/.test(answer.deny ?? '')
 }
 
-// What turns pictures on where the engine refused them, in the person's words.
-function pictureFix(k: Kami): string {
+// What turns pictures on where the engine refused them, in the person's words:
+// the commands one a line in the menu, quoted in a chat line (which Claude
+// draws on one row, a newline turned to a mark).
+function pictureFix(k: Kami, isLines: boolean): string {
   const refusal = k.refusal
-  if (refusal?.fix === 'tmux-passthrough') {
-    // Claude Code's own steps (2.1.345): set both now, detach and attach, restart.
+  const deny = refusal?.deny ?? ''
+  // The terminal that answered Claude's probe, where it is a multiplexer
+  // (`XTVERSION tmux 3.4`): Claude runs inside it, whatever TERM_PROGRAM says.
+  const inside = /XTVERSION (tmux|zellij|screen)/i.exec(deny)?.[1]?.toLowerCase()
+  if (refusal?.fix === 'tmux-passthrough' || /\btmux does not know\b/i.test(deny) || inside === 'tmux') {
+    // Claude Code's own steps (2.1.346): set both now, detach and attach, restart.
+    const run = (and: string) =>
+      isLines
+        ? '\n  tmux set -g allow-passthrough on\n  tmux set -g focus-events on\n'
+        : ` "tmux set -g allow-passthrough on" ${and} "tmux set -g focus-events on", `
     return say(k, {
       en:
-        'In tmux: if tmux runs in kitty 0.28 or later, Ghostty, or iTerm2 3.5 or later, run "tmux set -g ' +
-        'allow-passthrough on" and "tmux set -g focus-events on", detach and attach tmux again, then restart ' +
-        'Claude; to keep them, add both lines, without "tmux", to ~/.tmux.conf. In other terminals, block ' +
-        'characters are what she can be.',
+        'In tmux, she is a picture where tmux runs in kitty 0.28 or later, Ghostty, or iTerm2 3.5 or later. ' +
+        `There, run${run('and')}then detach and attach tmux again and restart Claude. To keep them, add both ` +
+        'lines, without "tmux", to ~/.tmux.conf.',
       vi:
-        'Trong tmux: nếu tmux chạy trong kitty 0.28 trở lên, Ghostty, hoặc iTerm2 3.5 trở lên, chạy "tmux set -g ' +
-        'allow-passthrough on" và "tmux set -g focus-events on", tách rồi gắn lại tmux (detach, attach), rồi mở ' +
-        'lại Claude; để giữ, thêm hai dòng đó, bỏ chữ "tmux", vào ~/.tmux.conf. Ở terminal khác, cô chỉ có thể ' +
-        'là ký tự khối.',
+        'Trong tmux, cô là ảnh thật khi tmux chạy trong kitty 0.28 trở lên, Ghostty, hoặc iTerm2 3.5 trở lên. ' +
+        `Khi đó, chạy${run('và')}rồi tách và gắn lại tmux (detach, attach) và mở lại Claude. Để giữ lâu dài, ` +
+        'thêm hai dòng đó, bỏ chữ "tmux", vào ~/.tmux.conf.',
+    })
+  }
+  if (inside !== undefined) {
+    return say(k, {
+      en: `Claude is running inside ${inside}, which passes it no pictures: block characters are what she can be here.`,
+      vi: `Claude đang chạy trong ${inside}, nơi không chuyển ảnh ra ngoài: ở đây cô chỉ có thể là ký tự khối.`,
     })
   }
   if (k.program === 'herdr') {
@@ -1109,7 +1265,7 @@ function pictureFix(k: Kami): string {
 
   // Claude's reason, without the words for what it does instead (it draws
   // the picture's alt), which name its own element.
-  const reason = (refusal?.deny ?? '?').replace(/^the Image draws its alt here:\s*/i, '')
+  const reason = (deny || '?').replace(/^the Image draws its alt here:\s*/i, '')
   if (k.program === 'iTerm.app') {
     return say(k, {
       en: `In iTerm2, Claude draws pictures from version 3.5 on: update iTerm2, then restart Claude. Claude says: ${reason}`,
@@ -1141,8 +1297,8 @@ function refusePictures($: EngineInterface, k: Kami, answer: Refusal) {
   note(k, `pictures refused, sextants instead: ${answer.deny ?? '-'}${answer.fix ? ` (${answer.fix})` : ''}`)
   $.ui.log(
     say(k, {
-      en: `kami-dance: Claude doesn't draw pictures here, so she is drawn in block characters. ${pictureFix(k)}`,
-      vi: `kami-dance: Claude không vẽ ảnh ở đây, nên cô được vẽ bằng ký tự khối. ${pictureFix(k)}`,
+      en: `Claude doesn't draw pictures here, so she is drawn in block characters. ${pictureFix(k, false)}`,
+      vi: `Claude không vẽ ảnh ở đây, nên cô được vẽ bằng ký tự khối. ${pictureFix(k, false)}`,
     }),
   )
   $.ui.invalidate('ui.render')
@@ -1291,6 +1447,22 @@ async function picturesOf($: EngineInterface, k: Kami): Promise<boolean> {
   return k.settings.pictures !== 'off' && (await terminalSeesPictures($, k))
 }
 
+// Claude's theme (`auto` where it says none), and from it her colour's
+// ground: a change redraws her stand and the menu.
+async function themeOf($: EngineInterface, k: Kami): Promise<string> {
+  const theme = await $.config.list().then(
+    rows => String(rows.find(row => row.key === 'theme')?.value ?? 'auto'),
+    () => 'auto',
+  )
+  const ground = groundOf(theme)
+  if (ground !== k.ground) {
+    k.ground = ground
+    $.ui.invalidate('ui.render')
+  }
+
+  return theme
+}
+
 // Whether she can be drawn in this terminal, and how; starts her clock.
 async function lookFor($: EngineInterface, k: Kami, viewport: Drawing['viewport']): Promise<Look | null> {
   if (viewport?.isFullscreen === false) {
@@ -1300,8 +1472,8 @@ async function lookFor($: EngineInterface, k: Kami, viewport: Drawing['viewport'
       await languageOf($, k)
       $.ui.toast(
         say(k, {
-          en: 'kami-dance: she only dances in fullscreen mode. Type /tui fullscreen to turn it on.',
-          vi: 'kami-dance: cô bé chỉ nhảy ở chế độ toàn màn hình. Gõ /tui fullscreen để bật.',
+          en: 'She only dances in fullscreen mode. Type /tui fullscreen to turn it on.',
+          vi: 'Cô bé chỉ nhảy ở chế độ toàn màn hình. Gõ /tui fullscreen để bật.',
         }),
         { timeoutMs: 8000 },
       )
@@ -1310,6 +1482,7 @@ async function lookFor($: EngineInterface, k: Kami, viewport: Drawing['viewport'
 
     return null
   }
+  await (k.themeLoad ??= themeOf($, k))
   const isPicture = await picturesOf($, k)
   const root = $.plugin.root
   const tall = Number(k.size) || 4
@@ -1778,6 +1951,15 @@ function fitCells(cell: CellPixels, box: Size, walk: number, span: number, pictu
   }
 }
 
+// Her stand, `cols` cells wide: a row of thin bars under her middle, in the
+// chat and under her in the menu.
+function standBars(cols: number): string {
+  const barWidth = Math.max(3, Math.round(cols * 0.6))
+  const barLeft = Math.floor((cols - barWidth) / 2)
+
+  return ' '.repeat(barLeft) + '▔'.repeat(barWidth) + ' '.repeat(Math.max(0, cols - barLeft - barWidth))
+}
+
 // Her box laid over the row: the dancer, and her stand under her. Her empty
 // cells take the colour of the row under them, if it has one.
 function overlay(k: Kami, parts: Parts, look: Look, site: Site, spot: Spot): RenderNode {
@@ -1890,13 +2072,9 @@ function overlay(k: Kami, parts: Parts, look: Look, site: Site, spot: Spot): Ren
     k.handed = { key, sprite: { ...sprite, frames, first, total, ...(hasGrounds ? { grounds } : {}) } }
   }
   const dancer = <Client key="dancer" module="./dancer.tsx" props={k.handed.sprite} width={box.cols} height={box.rows} />
-  // Her stand: a row of thin bars under her middle.
-  const barWidth = Math.max(3, Math.round(box.cols * 0.6))
-  const barLeft = Math.floor((box.cols - barWidth) / 2)
-  const bars = ' '.repeat(barLeft) + '▔'.repeat(barWidth) + ' '.repeat(box.cols - barLeft - barWidth)
   const stand = !spot.stand ? null : (
-    <Text key="stand" color={STAND_COLOR} backgroundColor={bandOf(box.rows)}>
-      {bars}
+    <Text key="stand" color={ACCENTS[k.ground]} backgroundColor={bandOf(box.rows)}>
+      {standBars(box.cols)}
     </Text>
   )
   const room = (key: string, width: number) =>
@@ -1918,6 +2096,26 @@ function overlay(k: Kami, parts: Parts, look: Look, site: Site, spot: Spot): Ren
   ])
 }
 
+// The engine's drawing with her box over it. The drawing is keyed by where
+// her box lies, so a new place draws the row afresh: Claude copies a drawing
+// it has not redrawn from the last screen, the cells her old box wrote over it
+// and all. At a new width it draws the last tree once before ours, her box
+// still where the old width put it: that box blanked the end of a long line
+// for good (the critique's F3, the chat beside the open menu).
+function hosted(k: Kami, parts: Parts, look: Look, site: Site, spot: Spot, drawing: RenderNode): RenderElement {
+  const { Box } = parts as unknown as Record<keyof Parts, (props: Record<string, unknown>) => RenderNode>
+  const place = `${site.columns} ${site.laidOut ?? '-'} ${spot.top} ${spot.from}-${spot.to}`
+
+  return (
+    <Box flexDirection="column">
+      <Box key={`drawing ${place}`} flexDirection="column">
+        {drawing}
+      </Box>
+      {overlay(k, parts, look, site, spot)}
+    </Box>
+  )
+}
+
 // ---- the module -------------------------------------------------------------
 
 export const register: Register = (on, options) => {
@@ -1925,6 +2123,12 @@ export const register: Register = (on, options) => {
   const k: Kami = {
     settings,
     pending: {},
+    saveTimer: null,
+    written: {},
+    hasWritten: false,
+    saveError: null,
+    menuFocus: null,
+    isTerminalIdle: false,
     size: settings.size,
     sites: new Map(),
     log: [],
@@ -1954,6 +2158,7 @@ export const register: Register = (on, options) => {
     frames: [],
     packs: new Map(),
     stand: undefined,
+    ground: 'dark',
     canvas: null,
     sent: null,
     denies: 0,
@@ -1987,8 +2192,8 @@ export const register: Register = (on, options) => {
         vi: 'Mở cài đặt của cô bé nhảy múa, hoặc đặt nhanh: on/off, chiều cao',
       }),
       argumentHint: say(k, {
-        en: '[on|off] [3-15] (none: the settings menu)',
-        vi: '[on|off] [3-15] (để trống: bảng cài đặt)',
+        en: '[on|off] [3-15] | help (none: the settings menu)',
+        vi: '[on|off] [3-15] | help (để trống: bảng cài đặt)',
       }),
     })
     $.clock.every(2000, () => {
@@ -2004,9 +2209,19 @@ export const register: Register = (on, options) => {
     return next(e)
   })
 
-  // `/dance` alone opens the settings menu, and closes it when open;
-  // `/dance off`, `/dance 6`, `/dance on 6` (either word, any order) set
-  // those settings straight away.
+  // Leaving Claude with a press of the menu still waiting: write it now.
+  on('session.end', async ($, e, next) => {
+    if (k.saveTimer !== null) {
+      await flush($, k)
+    }
+
+    return next(e)
+  })
+
+  // `/dance` alone opens the settings menu, and closes it when open, saying
+  // nothing, as Escape does; `/dance off`, `/dance 6`, `/dance on 6` (either
+  // word, any order) set those settings straight away. Its lines are the
+  // person's alone: the model never reads them.
   on('command.run', { command: 'dance' }, async ($, e) => {
     const words = e.args.trim().toLowerCase().split(/\s+/).filter(Boolean)
     await languageOf($, k)
@@ -2014,7 +2229,7 @@ export const register: Register = (on, options) => {
       if ((await $.ui.panes()).some(pane => pane.id === SETTINGS_PANE)) {
         await $.ui.close({ id: SETTINGS_PANE })
 
-        return { text: say(k, { en: 'Closed the dancer’s settings.', vi: 'Đã đóng bảng cài đặt của cô bé.' }) }
+        return {}
       }
       await $.ui.open({
         id: SETTINGS_PANE,
@@ -2024,23 +2239,18 @@ export const register: Register = (on, options) => {
         rows: 24,
         columns: 60,
       })
-      const classic = k.isClassic
-        ? say(k, {
-            en: ' She only dances in fullscreen mode: type /tui fullscreen.',
-            vi: ' Cô chỉ nhảy ở chế độ toàn màn hình: gõ /tui fullscreen.',
-          })
-        : ''
+      k.saveError = null
 
-      return {
-        text:
-          say(k, {
-            en: 'Opened the dancer’s settings. Tab or the arrow keys move, Enter picks, Esc or /dance closes.',
-            vi: 'Đã mở bảng cài đặt của cô bé. Tab hoặc mũi tên để đi, Enter để chọn, Esc hoặc /dance để đóng.',
-          }) + classic,
-      }
+      // Not in fullscreen the menu's first line says so, as the toast did.
+      return shown(
+        say(k, {
+          en: 'Opened the dancer’s settings: ↑ ↓ move between settings, ← → change one, Esc or /dance closes.',
+          vi: 'Đã mở bảng cài đặt của cô bé: ↑ ↓ chuyển giữa các cài đặt, ← → đổi một cài đặt, Esc hoặc /dance để đóng.',
+        }),
+      )
     }
     if (words.length === 1 && (words[0] === 'help' || words[0] === '?')) {
-      return { text: say(k, DANCE_HELP) }
+      return shown(say(k, DANCE_HELP))
     }
     const sizes = words.filter(word => SIZES.includes(word))
     const shows: string[] = words.filter(word => word === 'on' || word === 'off')
@@ -2049,37 +2259,39 @@ export const register: Register = (on, options) => {
       const word = unknown[0]
       const what =
         word === undefined
-          ? say(k, { en: 'Give one height and one of on, off.', vi: 'Cho một chiều cao và một trong on, off.' })
+          ? say(k, {
+              en: 'Use at most one height and one of on, off: /dance on 6.',
+              vi: 'Dùng tối đa một chiều cao và một trong on, off: /dance on 6.',
+            })
           : /^\d+$/.test(word)
             ? say(k, { en: `“${word}” isn't a height: 3 to 15.`, vi: `“${word}” không phải chiều cao: 3 đến 15.` })
-            : say(k, { en: `“${word}” isn't a /dance word.`, vi: `“${word}” không phải từ của /dance.` })
+            : say(k, { en: `/dance doesn't know “${word}”.`, vi: `/dance không hiểu “${word}”.` })
 
-      return { text: `${what}\n${say(k, DANCE_HELP)}` }
+      return shown(`${what}\n${say(k, DANCE_HELP)}`)
     }
     const before = { ...k.settings, ...k.pending }
     const deny = await saveSettings($, k, { show: shows[0], size: sizes[0] })
     if (deny !== undefined) {
-      return { text: deny }
+      return shown(deny)
     }
     const now = { ...k.settings, ...k.pending }
     if (sizes.length === 0) {
-      return {
-        text:
-          now.show === 'off'
-            ? say(k, { en: 'She is hidden; /dance on brings her back.', vi: 'Cô bé đã ẩn; /dance on để hiện lại.' })
-            : say(k, { en: 'She is shown.', vi: 'Cô bé đã hiện.' }),
-      }
+      return shown(
+        now.show === 'off'
+          ? say(k, { en: 'She is hidden; /dance on brings her back.', vi: 'Cô bé đã ẩn; /dance on để hiện lại.' })
+          : say(k, { en: 'She is shown.', vi: 'Cô bé đã hiện.' }),
+      )
     }
     if (now.size === before.size) {
-      return { text: say(k, { en: `She is already ${now.size} rows tall.`, vi: `Cô bé đã cao ${now.size} dòng.` }) }
+      return shown(say(k, { en: `She is already ${now.size} rows tall.`, vi: `Cô bé đang cao ${now.size} dòng rồi.` }))
     }
 
-    return {
-      text: say(k, {
+    return shown(
+      say(k, {
         en: `The dancer: ${now.size} rows tall. The mod reloads with the new setting.`,
         vi: `Cô bé: cao ${now.size} dòng. Mod nạp lại với cài đặt mới.`,
       }),
-    }
+    )
   })
 
   // The settings menu: a row a setting, each choice a button, the one set
@@ -2088,38 +2300,63 @@ export const register: Register = (on, options) => {
     const { Box, Button, Text } = $.ui.resolve(e)
     await languageOf($, k)
     const now: Settings = { ...k.settings, ...k.pending }
-    const pick = (field: Field, value: string) => async () => {
-      const deny = await saveSettings($, k, { [field]: value })
-      if (deny !== undefined) {
-        $.ui.toast(`kami-dance: ${deny}`, { timeoutMs: 8000 })
-      }
-    }
+    const pick = (field: Field, value: string) => () => saveSoon($, k, { [field]: value })
+    // How she is drawn in this terminal with these settings.
+    const isTerminal = e.surface === 'terminal'
+    const canPicture = isTerminal && (await terminalSeesPictures($, k))
+    const isPicture = canPicture && now.pictures !== 'off'
+    const isClassic = e.viewport?.isFullscreen === false || k.isClassic
+    const isStill =
+      k.still !== null || (await $.settings.read({ key: 'prefersReducedMotion' }).catch(() => undefined)) === true
+    const isHidden = now.show === 'off'
+    // Beside a row's choices, what she is where it is not what is set: a
+    // picture or block characters under Pictures, walking held by Reduce motion.
+    const tagOf = (setting: Setting): string | null =>
+      !isTerminal || isHidden || isClassic
+        ? null
+        : setting.field === 'pictures'
+          ? isPicture && k.refusal === null
+            ? say(k, { en: '· real picture', vi: '· ảnh thật' })
+            : say(k, { en: '· blocks', vi: '· ký tự khối' })
+          : setting.field === 'walk' && now.walk === 'on' && isStill
+            ? say(k, { en: '· paused', vi: '· tạm dừng' })
+            : null
+    // A button's name where a surface reads it out (the desktop app's screen
+    // readers): its row, its choice, and whether it is the one set.
+    const nameOf = (setting: Setting, choice: Choice, isSet: boolean) =>
+      `${setting.label[k.lang]}: ${choice.label[k.lang]}${isSet ? say(k, { en: ', set', vi: ', đang chọn' }) : ''}`
     const control = (setting: Setting, isFirst: boolean) => {
       const value = now[setting.field]
       if (setting.field === 'size') {
         const at = SIZES.indexOf(value)
-        // Past the ends a press says where they are.
-        const step = (by: number) => {
-          const to = SIZES[at + by]
-          const end =
-            by < 0
-              ? { en: 'kami-dance: 3 rows is the smallest.', vi: 'kami-dance: 3 dòng là thấp nhất.' }
-              : { en: 'kami-dance: 15 rows is the tallest.', vi: 'kami-dance: 15 dòng là cao nhất.' }
-          return to === undefined ? () => void $.ui.toast(say(k, end), { timeoutMs: 4000 }) : pick('size', to)
-        }
+        const step = (by: number) => () => stepSize($, k, by)
+
+        // At an end its button stays dim with the focus on it too (a Button's
+        // own dimColor gives way to the focus): there is no further to go.
+        const sign = (glyph: string, isEnd: boolean) => (isEnd ? <Text dimColor>{glyph}</Text> : glyph)
 
         return (
           <Box flexDirection="row" flexWrap="wrap" columnGap={1}>
-            <Button key="size-down" dimColor={at <= 0} onPress={step(-1)}>
-              −
+            <Button
+              key="size-down"
+              label={say(k, { en: `Height ${value} rows: one row shorter`, vi: `Cao ${value} dòng: thấp đi một dòng` })}
+              dimColor={at <= 0}
+              onPress={step(-1)}
+            >
+              {sign('−', at <= 0)}
             </Button>
             <Box flexShrink={0}>
-              <Text color={STAND_COLOR} bold>
+              <Text color={accent} bold>
                 {say(k, { en: `${value} rows`, vi: `${value} dòng` })}
               </Text>
             </Box>
-            <Button key="size-up" dimColor={at >= SIZES.length - 1} onPress={step(1)}>
-              +
+            <Button
+              key="size-up"
+              label={say(k, { en: `Height ${value} rows: one row taller`, vi: `Cao ${value} dòng: cao thêm một dòng` })}
+              dimColor={at >= SIZES.length - 1}
+              onPress={step(1)}
+            >
+              {sign('+', at >= SIZES.length - 1)}
             </Button>
             <Box flexShrink={0}>
               <Text dimColor>{say(k, { en: '(3 to 15)', vi: '(3 đến 15)' })}</Text>
@@ -2136,12 +2373,15 @@ export const register: Register = (on, options) => {
             return (
               <Button
                 key={`${setting.field}-${choice.value}`}
+                label={nameOf(setting, choice, isSet)}
                 plain
                 {...(isFirst && isSet ? { autoFocus: true as const } : {})}
                 onPress={pick(setting.field, choice.value)}
               >
-                {isSet ? (
-                  <Text color={STAND_COLOR} bold>
+                {isSet && isMuted(setting) ? (
+                  <Text bold dimColor>{`● ${choice.label[k.lang]}`}</Text>
+                ) : isSet ? (
+                  <Text color={accent} bold>
                     {`● ${choice.label[k.lang]}`}
                   </Text>
                 ) : (
@@ -2150,62 +2390,86 @@ export const register: Register = (on, options) => {
               </Button>
             )
           })}
+          {tagOf(setting) !== null && <Text dimColor>{tagOf(setting)}</Text>}
         </Box>
       )
     }
 
-    // In a narrow pane (a dock beside the chat) each label sits above its
-    // choices, so the choices keep the width.
-    const isNarrow = (e.props.bodyColumns ?? 60) < NARROW_COLS
-    const theme = await $.config.list().then(
-      list => String(list.find(row => row.key === 'theme')?.value ?? 'auto'),
-      () => 'auto',
-    )
-    // Background is read only under the auto theme (see the theme note below).
+    // Where the pane sits (Pane props): `dock` beside the chat (fullscreen,
+    // from 110 columns: 48 to 60 of them here), or `inline` above the prompt,
+    // as tall as the layout spares (6 to 11 rows seen in 80 to 105 columns).
+    // Any other seat is drawn as the dock. In a narrow pane (a dock dragged
+    // under 40 columns) each label sits above its choices, so the choices keep
+    // the width.
+    const columns = e.props.bodyColumns ?? 60
+    const isInline = e.props.placement === 'inline'
+    const roomRows = e.props.scroll?.bodyRows ?? 24
+    const isNarrow = columns < NARROW_COLS
+    // Cells across the rows: a label's column, then the widest choices (two
+    // cells between choices) or the height's [ − ] 15 rows [ + ] (3 to 15), at
+    // its widest so she keeps her place as the height changes.
+    const controlCols = (setting: Setting) =>
+      setting.field === 'size'
+        ? 5 + 1 + say(k, { en: '15 rows', vi: '15 dòng' }).length + 1 + 5 + 1 +
+          say(k, { en: '(3 to 15)', vi: '(3 đến 15)' }).length
+        : setting.choices.reduce((cols, choice, i) => cols + (i > 0 ? 2 : 0) + 2 + choice.label[k.lang].length, 0) +
+          (tagOf(setting) === null ? 0 : 2 + (tagOf(setting) ?? '').length)
+    const rowsCols = isNarrow
+      ? Math.max(...SETTINGS.map(setting => Math.max(setting.label[k.lang].length, 2 + controlCols(setting))))
+      : LABEL_COLS + Math.max(...SETTINGS.map(controlCols))
+    const theme = await themeOf($, k)
+    // What is set, in her colour for the ground Claude draws on. Under the
+    // auto theme Claude does not say that ground (the Terminal row is the
+    // person's word for the diff, a default until they pick): the terminal's
+    // own text colour there, ● and bold still marking it. Her stand keeps
+    // her colour.
+    const accent = theme === 'auto' ? undefined : ACCENTS[k.ground]
+    // The Terminal row is read only under the auto theme (see the theme note below):
+    // under another its row says so, with nothing to press.
     const isIdle = (setting: Setting) => setting.field === 'autoTheme' && theme !== 'auto'
+    k.isTerminalIdle = theme !== 'auto'
+    // With her hidden, the rows that shape her wait: their labels dim.
+    const isMuted = (setting: Setting) => isHidden && setting.field !== 'show'
+    const controlOf = (setting: Setting, isFirst: boolean) =>
+      isIdle(setting) ? (
+        <Text dimColor>{say(k, { en: 'used only with the auto theme', vi: 'chỉ dùng khi theme là auto' })}</Text>
+      ) : (
+        control(setting, isFirst)
+      )
     const rows = (
       <Box flexDirection="column">
         {SETTINGS.map((setting, i) =>
           isNarrow ? (
             <Box flexDirection="column">
-              <Text bold={!isIdle(setting)} dimColor={isIdle(setting)}>
+              <Text bold={!isIdle(setting) && !isMuted(setting)} dimColor={isIdle(setting) || isMuted(setting)}>
                 {setting.label[k.lang]}
               </Text>
-              <Box paddingLeft={2}>{control(setting, i === 0)}</Box>
+              <Box paddingLeft={2}>{controlOf(setting, i === 0)}</Box>
             </Box>
           ) : (
             <Box flexDirection="row">
               <Box width={LABEL_COLS} flexShrink={0}>
-                <Text bold={!isIdle(setting)} dimColor={isIdle(setting)}>
+                <Text bold={!isIdle(setting) && !isMuted(setting)} dimColor={isIdle(setting) || isMuted(setting)}>
                   {setting.label[k.lang]}
                 </Text>
               </Box>
-              {control(setting, i === 0)}
+              {controlOf(setting, i === 0)}
             </Box>
           ),
         )}
       </Box>
     )
-    const buttons = (
-      <Box flexDirection="row" columnGap={2} marginTop={1}>
-        <Button key="close" role="dismiss" onPress={() => void $.ui.close({ id: SETTINGS_PANE })}>
-          {say(k, { en: 'close', vi: 'đóng' })}
-        </Button>
-      </Box>
-    )
-    const help = (
-      <Text dimColor>
-        {say(k, {
-          en: 'Tab or arrows: move between buttons · Enter: pick · Esc: close',
-          vi: 'Tab hoặc mũi tên: đi giữa các nút · Enter: chọn · Esc: đóng',
-        })}
-      </Text>
-    )
+    // A close button where the surface has no Escape of its own to say; the
+    // terminal's pane has its ✕, Escape and /dance.
     if (e.surface !== 'terminal') {
       return (
         <Box flexDirection="column">
           {rows}
-          {buttons}
+          <Box flexDirection="row" columnGap={2} marginTop={1}>
+            <Button key="close" role="dismiss" onPress={() => void $.ui.close({ id: SETTINGS_PANE })}>
+              {say(k, { en: 'close', vi: 'đóng' })}
+            </Button>
+          </Box>
         </Box>
       )
     }
@@ -2213,24 +2477,19 @@ export const register: Register = (on, options) => {
     // How she is drawn in this terminal with these settings, and a look at
     // her as set: a picture's first frame, or the block characters dancing.
     const { Client, Image } = $.ui.resolve(e)
-    const canPicture = await terminalSeesPictures($, k)
-    const isPicture = canPicture && now.pictures !== 'off'
-    const isClassic = e.viewport?.isFullscreen === false || k.isClassic
-    const isStill =
-      k.still !== null || (await $.settings.read({ key: 'prefersReducedMotion' }).catch(() => undefined)) === true
     const check = k.isDrawn
       ? { en: 'Check: Claude took her picture.', vi: 'Kiểm tra: Claude đã nhận ảnh của cô.' }
-      : { en: 'Check: asking Claude whether it sends pictures here…', vi: 'Kiểm tra: đang hỏi Claude có gửi ảnh cho nó không…' }
+      : { en: 'Check: asking Claude whether it sends pictures here…', vi: 'Kiểm tra: đang hỏi Claude có gửi ảnh tới terminal này không…' }
     const seen = k.isWindowsTerminal ? 'Windows Terminal' : (k.program ?? k.term)
-    const drawnAs = isClassic
+    const drawnHere = isClassic
       ? say(k, {
           en: 'Claude isn\'t in fullscreen mode, so she doesn\'t dance: type /tui fullscreen (Claude restarts and resumes).',
           vi: 'Claude không ở chế độ toàn màn hình nên cô không nhảy: gõ /tui fullscreen (Claude mở lại và tiếp tục phiên).',
         })
       : k.refusal !== null && now.pictures !== 'off'
         ? say(k, {
-            en: `Claude doesn't draw pictures here: she is drawn in block characters (sextants). ${pictureFix(k)}`,
-            vi: `Claude không vẽ ảnh ở đây: cô được vẽ bằng ký tự khối (sextant). ${pictureFix(k)}`,
+            en: `Claude doesn't draw pictures here: she is drawn in block characters (sextants). ${pictureFix(k, true)}`,
+            vi: `Claude không vẽ ảnh ở đây: cô được vẽ bằng ký tự khối (sextant). ${pictureFix(k, true)}`,
           })
         : isPicture
           ? k.program === 'tmux'
@@ -2241,10 +2500,10 @@ export const register: Register = (on, options) => {
             : k.isForced
               ? say(k, {
                   en:
-                    'Pictures are forced on (CLAUDE_CODE_FORCE_TERMINAL_IMAGES): if she doesn\'t show below, this ' +
+                    'Pictures are forced on (CLAUDE_CODE_FORCE_TERMINAL_IMAGES): if she doesn\'t show here, this ' +
                     `terminal can't draw them; set Pictures to off. ${check.en}`,
                   vi:
-                    'Ảnh thật bị ép bật (CLAUDE_CODE_FORCE_TERMINAL_IMAGES): nếu bên dưới không thấy cô, terminal ' +
+                    'Ảnh thật bị ép bật (CLAUDE_CODE_FORCE_TERMINAL_IMAGES): nếu không thấy cô ở đây, terminal ' +
                     `này không vẽ được ảnh; đặt Ảnh thật là tắt. ${check.vi}`,
                 })
               : say(k, {
@@ -2268,47 +2527,86 @@ export const register: Register = (on, options) => {
               : say(k, {
                   en:
                     `This terminal${seen ? ` (${seen})` : ''} doesn't draw pictures: she is drawn in block ` +
-                    'characters (sextants). Ghostty, kitty, iTerm2 3.5 or later, and herdr (after one setting) ' +
-                    'draw her as a picture.' +
+                    'characters (sextants). Ghostty, kitty and iTerm2 3.5 or later draw her as a picture; herdr ' +
+                    'does too with CLAUDE_CODE_FORCE_TERMINAL_IMAGES=1.' +
                     (k.isWindowsTerminal
                       ? ' Boxes instead of her? Set the font to Cascadia Mono 2404.23 or later.'
                       : ''),
                   vi:
                     `Terminal này${seen ? ` (${seen})` : ''} không vẽ ảnh thật: cô được vẽ bằng ký tự khối ` +
-                    '(sextant). Ghostty, kitty, iTerm2 3.5 trở lên, và herdr (sau một cài đặt) vẽ cô bằng ảnh ' +
-                    'thật.' +
+                    '(sextant). Ghostty, kitty và iTerm2 3.5 trở lên vẽ cô bằng ảnh thật; herdr cũng vậy khi có ' +
+                    'CLAUDE_CODE_FORCE_TERMINAL_IMAGES=1.' +
                     (k.isWindowsTerminal
                       ? ' Thấy ô vuông thay vì cô? Đặt font là Cascadia Mono 2404.23 trở lên.'
                       : ''),
                 })
+    // The same, short, for the few rows above the prompt: a fix there points
+    // to the chat, where the refusal's whole fix was written (refusePictures).
+    const drawnShortHere = isClassic
+      ? say(k, {
+          en: 'Not in fullscreen mode, so she doesn\'t dance: type /tui fullscreen.',
+          vi: 'Không ở chế độ toàn màn hình nên cô không nhảy: gõ /tui fullscreen.',
+        })
+      : k.refusal !== null && now.pictures !== 'off'
+        ? say(k, {
+            en: 'Claude draws no pictures here: the fix is in the chat above.',
+            vi: 'Claude không vẽ ảnh ở đây: cách sửa ở trong chat phía trên.',
+          })
+        : isPicture
+          ? k.program === 'tmux'
+            ? say(k, {
+                en: 'Inside tmux: a real picture where tmux passes it on.',
+                vi: 'Trong tmux: là ảnh thật nếu tmux chuyển ảnh ra ngoài.',
+              })
+            : k.isForced
+              ? say(k, {
+                  en: 'Pictures are forced on: if she doesn\'t show, set Pictures to off.',
+                  vi: 'Ảnh thật bị ép bật: nếu không thấy cô, đặt Ảnh thật là tắt.',
+                })
+              : say(k, { en: 'A real picture in this terminal.', vi: 'Ảnh thật trong terminal này.' })
+          : canPicture
+            ? say(k, { en: 'Pictures off: block characters.', vi: 'Ảnh thật tắt: ký tự khối.' })
+            : k.isBackground
+              ? say(k, { en: 'A claude --bg session: block characters.', vi: 'Phiên claude --bg: ký tự khối.' })
+              : say(k, {
+                  en:
+                    `Block characters: this terminal${seen ? ` (${seen})` : ''} draws no pictures.` +
+                    (k.isWindowsTerminal ? ' Boxes instead of her? Font: Cascadia Mono 2404.23 or later.' : ''),
+                  vi:
+                    `Ký tự khối: terminal này${seen ? ` (${seen})` : ''} không vẽ ảnh.` +
+                    (k.isWindowsTerminal ? ' Thấy ô vuông? Font: Cascadia Mono 2404.23 trở lên.' : ''),
+                })
+    // With her hidden, one line in their place: how to bring her back.
+    const drawnAs = isHidden
+      ? say(k, { en: 'She is hidden: Dancer ● on brings her back.', vi: 'Cô bé đang ẩn: chọn Cô bé ● hiện để cô quay lại.' })
+      : drawnHere
+    const drawnShort = isHidden ? say(k, { en: 'She is hidden.', vi: 'Cô bé đang ẩn.' }) : drawnShortHere
     const report = paceReport(k.pace)
     const motion = isStill
       ? say(k, {
           en: 'Reduce motion is on (in /config): she holds one drawing and doesn\'t walk.',
-          vi: 'Reduce motion đang bật (trong /config): cô đứng yên trên một hình, không đi.',
+          vi: 'Reduce motion đang bật (trong /config): cô giữ yên một khung hình, không đi lại.',
         })
       : null
     const isSmooth = report !== null && report.gapP99 <= SMOOTH_GAP_MS
     const smoothness =
-      !isPicture || k.refusal !== null || isStill || isClassic
+      !isPicture || k.refusal !== null || isStill || isClassic || isHidden
         ? null
         : report !== null
           ? say(k, {
               en:
-                `Smoothness, last ${report.frames} frames: ${report.perSecond} a second to Claude (it shows ` +
-                `about 60) · slowest 1% ${report.gapP99} ms apart, ` +
-                (isSmooth ? 'smooth' : 'machine busy: some frames repeat') +
-                ` · a frame made in ${report.makeP50} ms (slowest 1% ${report.makeP99} ms).`,
+                `Smoothness: ${isSmooth ? 'smooth' : 'machine busy, some frames repeat'}. Last ${report.frames} ` +
+                `frames: ${report.perSecond} a second to Claude (it shows about 60) · slowest 1% ` +
+                `${report.gapP99} ms apart · a frame made in ${report.makeP50} ms (slowest 1% ${report.makeP99} ms).`,
               vi:
-                `Độ mượt, ${report.frames} khung gần nhất: ${report.perSecond} khung/giây gửi Claude (Claude hiện ` +
-                `khoảng 60) · chậm nhất 1% cách ${report.gapP99} ms, ` +
-                (isSmooth ? 'mượt' : 'máy bận: vài khung lặp lại') +
-                ` · dựng một khung ${report.makeP50} ms (chậm nhất 1% ${report.makeP99} ms).`,
+                `Độ mượt: ${isSmooth ? 'mượt' : 'máy bận, vài khung lặp lại'}. ${report.frames} khung gần nhất: ` +
+                `${report.perSecond} khung/giây gửi Claude (Claude hiện khoảng 60) · chậm nhất 1% cách ` +
+                `${report.gapP99} ms · dựng một khung ${report.makeP50} ms (chậm nhất 1% ${report.makeP99} ms).`,
             })
           : now.walk === 'off'
             ? say(k, {
                 en: 'Smoothness: walking is off, so there is nothing to measure.',
-                vi: 'Độ mượt: đi tắt nên không đo.',
+                vi: 'Độ mượt: Đi lại đang tắt nên chưa có gì để đo.',
               })
             : say(k, {
                 en: 'Smoothness: measured once she has walked in the chat.',
@@ -2316,8 +2614,12 @@ export const register: Register = (on, options) => {
               })
     const tall = Number(now.size) || 4
     let preview: RenderNode | null = null
-    if (isPicture) {
+    let previewCols = 0
+    if (isHidden) {
+      // Nothing to look at: she is hidden.
+    } else if (isPicture) {
       const cols = Math.max(1, Math.round(tall * 2 * PICTURE_ASPECT))
+      previewCols = cols
       // Her first drawing, made as she is made in the chat; the PNG file
       // where her rows cannot be read.
       const first = await fileOf($, tall >= SHARP_FROM ? 2 : 1, 'p0000')
@@ -2351,6 +2653,7 @@ export const register: Register = (on, options) => {
       const entry = `${STYLE}-${now.size}`
       const sprite = await spriteOf($, k, entry)
       if (sprite !== null) {
+        previewCols = sprite.cols
         const count = Math.max(1, Math.floor(WINDOW_CHARS / (k.longest.get(entry) ?? 1)))
         const sample = { ...sprite, frames: sprite.frames.slice(0, Math.min(SAMPLE_FRAMES, count)) }
         preview = (
@@ -2365,46 +2668,221 @@ export const register: Register = (on, options) => {
       }
     }
 
-    // How she is drawn here, then she herself, then the notes. A line that
-    // carries a fix is drawn at full strength.
+    // A line that carries a fix is drawn at full strength.
     const needsFix = isClassic || (k.refusal !== null && now.pictures !== 'off')
+    // She stands on her stand, as in the chat: her column a row taller than her.
+    const her =
+      preview === null ? null : (
+        <Box key="her" flexDirection="column" width={previewCols} flexShrink={0}>
+          {preview}
+          <Text color={ACCENTS[k.ground]}>{standBars(previewCols)}</Text>
+        </Box>
+      )
+    const rowsBox = (pad: number) => (
+      <Box width={Math.min(rowsCols, columns)} flexShrink={0} alignSelf="flex-start" paddingBottom={pad}>
+        {rows}
+      </Box>
+    )
+
+    // Above the prompt: the settings, her if she fits, and the short line with
+    // the keys, side by side, so nothing waits below the few rows there are.
+    // The row is as tall as the settings (or she, if taller): the notes are
+    // cut there rather than push her stand out of the pane.
+    if (isInline) {
+      const restCols = columns - rowsCols - STAGE_GAP
+      const isSideBySide = restCols >= NOTE_MIN_COLS
+      const rowsRows = SETTINGS.length * (isNarrow ? 2 : 1)
+      // Fewer rows than settings (80 x 20 gives 4): the notes keep to the
+      // window as it scrolls and lead with the rows out of it, by name.
+      const isCramped = isSideBySide && !isNarrow && roomRows < rowsRows
+      const offset = isCramped ? Math.max(0, Math.min(e.props.scroll?.offset ?? 0, rowsRows - roomRows)) : 0
+      const outOfView = (rows: Setting[], mark: string) =>
+        rows.length === 0 ? [] : [`${mark} ${rows.map(setting => setting.label[k.lang]).join(', ')}`]
+      const cue = isCramped
+        ? [...outOfView(SETTINGS.slice(0, offset), '↑'), ...outOfView(SETTINGS.slice(offset + roomRows), '↓')].join('  ')
+        : ''
+      const isHerFitting =
+        her !== null &&
+        !isCramped &&
+        tall + 1 <= roomRows &&
+        restCols - previewCols - STAGE_GAP >= NOTE_MIN_COLS
+      const notesCols = restCols - (isHerFitting ? previewCols + STAGE_GAP : 0)
+      // The keys as long as the room allows; the chat line over the pane says them all.
+      const keys = [
+        { en: '↑↓ move · ←→ change · Esc closes', vi: '↑↓ chuyển · ←→ đổi · Esc đóng' },
+        { en: '↑↓ move · ←→ change', vi: '↑↓ chuyển · ←→ đổi' },
+        { en: '←→ change', vi: '←→ đổi' },
+      ].map(words => say(k, words))
+      // Two rows at most beside the rows: past that, the terminal's name in
+      // brackets goes first.
+      const drawnBeside = drawnShort.length > 2 * notesCols ? drawnShort.replace(/ \([^)]*\)/, '') : drawnShort
+      const notes = isCramped ? (
+        <Box
+          flexDirection="column"
+          flexGrow={1}
+          flexShrink={1}
+          alignSelf="flex-start"
+          marginTop={offset}
+          height={roomRows}
+          overflow="hidden"
+        >
+          <Text bold>{cue}</Text>
+          <Text dimColor={!needsFix && k.saveError === null}>{k.saveError ?? drawnBeside}</Text>
+          <Text dimColor>{keys.find(line => line.length <= notesCols) ?? keys[keys.length - 1]}</Text>
+        </Box>
+      ) : (
+        <Box flexDirection="column" flexGrow={1} flexShrink={1} alignSelf="flex-start" overflow="hidden">
+          <Text dimColor={!needsFix && k.saveError === null}>{k.saveError ?? drawnBeside}</Text>
+          {her !== null && !isHerFitting && (
+            <Text dimColor>
+              {say(k, { en: `${tall} rows tall: see her in the chat.`, vi: `Cao ${tall} dòng: xem cô trong chat.` })}
+            </Text>
+          )}
+          <Box marginTop={1}>
+            <Text dimColor>
+              {keys.find(line => line.length <= notesCols) ?? keys[keys.length - 1]}
+            </Text>
+          </Box>
+        </Box>
+      )
+
+      return isSideBySide ? (
+        <Box
+          flexDirection="row"
+          alignItems="flex-end"
+          columnGap={STAGE_GAP}
+          height={Math.max(rowsRows, isHerFitting ? tall + 1 : 0)}
+        >
+          {rowsBox(0)}
+          {isHerFitting && her}
+          {notes}
+        </Box>
+      ) : (
+        <Box flexDirection="column">
+          {rows}
+          <Box marginTop={1}>{notes}</Box>
+        </Box>
+      )
+    }
+
+    // Beside the chat: her and the settings first, she at their right on the
+    // row under them (her stand's), the rows never moving as she grows; where
+    // she is too wide for that, right under them at the right (her drawing's
+    // own empty rows part them). Then the keys, how she is drawn here, and the
+    // notes.
+    const isBeside = her !== null && rowsCols + STAGE_GAP + previewCols <= columns
+    const stage = isBeside ? (
+      <Box flexDirection="row" alignItems="flex-end" columnGap={STAGE_GAP}>
+        {rowsBox(1)}
+        {her}
+      </Box>
+    ) : (
+      <Box flexDirection="column">
+        {rowsBox(her === null ? 1 : 0)}
+        {her !== null && (
+          <Box flexDirection="row" justifyContent="flex-end">
+            {her}
+          </Box>
+        )}
+      </Box>
+    )
 
     return (
       <Box flexDirection="column">
-        {rows}
-        {buttons}
-        {help}
+        {stage}
+        {k.saveError !== null ? (
+          <Text>{k.saveError}</Text>
+        ) : (
+          <Text dimColor>
+            {say(k, {
+              en: '↑↓ move · ←→ change · Esc closes',
+              vi: '↑↓ chuyển · ←→ đổi · Esc đóng',
+            })}
+          </Text>
+        )}
         <Box marginTop={1}>
           <Text dimColor={!needsFix}>{drawnAs}</Text>
         </Box>
-        {preview !== null && <Box marginTop={1}>{preview}</Box>}
         <Box flexDirection="column" marginTop={1}>
           {motion !== null && <Text dimColor>{motion}</Text>}
           {smoothness !== null && <Text dimColor>{smoothness}</Text>}
-          <Text dimColor>
-            {theme === 'auto'
-              ? say(k, {
-                  en:
-                    'Background: under the auto theme Claude doesn\'t tell a mod whether the terminal is light or ' +
-                    'dark; pick the one it is, so the colours around her in a diff match.',
-                  vi:
-                    'Nền: dưới theme auto, Claude không cho mod biết nền terminal sáng hay tối; chọn đúng để màu ' +
-                    'quanh cô trong diff khớp.',
-                })
-              : say(k, {
-                  en: `Background is used only under Claude's auto theme; yours is ${theme}.`,
-                  vi: `Nền chỉ dùng khi Claude để theme auto; theme của bạn là ${theme}.`,
-                })}
-          </Text>
+          {theme === 'auto' && (
+            <Text dimColor>
+              {say(k, {
+                en:
+                  'Terminal: under the auto theme Claude doesn\'t tell a mod whether the terminal is light or ' +
+                  'dark; pick the one it is, so the colours around her in a diff match.',
+                vi:
+                  'Terminal: khi dùng theme auto, Claude không cho mod biết nền terminal sáng hay tối (light, ' +
+                  'dark); chọn đúng để màu quanh cô trong diff khớp.',
+              })}
+            </Text>
+          )}
           <Text dimColor>
             {say(k, {
               en: 'Saved for every later session; each change reloads the mod.',
-              vi: 'Lưu cho mọi phiên sau; mỗi lần đổi, mod nạp lại.',
+              vi: 'Lưu cho mọi phiên sau; mỗi lần đổi, mod tải lại.',
             })}
           </Text>
         </Box>
       </Box>
     )
+  })
+
+  // The menu's keys: a row is one stop. Up, Down and Tab go from row to row,
+  // onto the choice set there; Left and Right change it, a choice or a row of
+  // height at a time. A click still picks any choice. On Claude's ✕, or before
+  // any move was heard, Claude moves the focus.
+  on('ui.focus', { component: 'Pane', requestId: SETTINGS_PANE }, async ($, e, next) => {
+    const answer = await next(e)
+    if (answer.deny === undefined) {
+      k.menuFocus = e.element ?? null
+      await $.state.set(MENU_FOCUS, k.menuFocus).catch(() => undefined)
+    }
+
+    return answer
+  })
+  on('ui.key', { component: 'Pane', requestId: SETTINGS_PANE }, async ($, e, next) => {
+    // A reload forgets it: the session kept it.
+    k.menuFocus ??= (await $.state.get(MENU_FOCUS).catch(() => undefined))?.value ?? null
+    const row = rowOfKey(k.menuFocus)
+    const setting = SETTINGS[row]
+    if (setting === undefined || e.ctrl || e.meta) {
+      return next(e)
+    }
+    // The focus, then the pane's window over it, where the pane is shorter
+    // than the rows (nothing moves where it shows already).
+    const focus = (key: string) =>
+      void $.ui
+        .focus({ requestId: SETTINGS_PANE, key })
+        .then(() => $.ui.scroll({ to: { key }, in: SETTINGS_PANE }))
+        .catch(() => undefined)
+    if (e.key === 'up' || e.key === 'down' || e.key === 'tab') {
+      const stops = SETTINGS.flatMap((s, i) => (s.field === 'autoTheme' && k.isTerminalIdle ? [] : [i]))
+      const by = e.key === 'up' || (e.key === 'tab' && e.shift) ? -1 : 1
+      const to = SETTINGS[stops[(stops.indexOf(row) + by + stops.length) % stops.length] ?? row] ?? setting
+      focus(stopOf(k, to))
+
+      return {}
+    }
+    if (e.key !== 'left' && e.key !== 'right') {
+      return next(e)
+    }
+    const by = e.key === 'left' ? -1 : 1
+    if (setting.field === 'size') {
+      stepSize($, k, by)
+      focus(by < 0 ? 'size-down' : 'size-up')
+
+      return {}
+    }
+    const values = setting.choices.map(choice => choice.value)
+    const value = values[values.indexOf(k.pending[setting.field] ?? k.settings[setting.field]) + by]
+    if (value !== undefined) {
+      saveSoon($, k, { [setting.field]: value })
+      focus(`${setting.field}-${value}`)
+    }
+
+    return {}
   })
 
   // The pulse beside her picture (./pulse.tsx) says a frame went by: her next
@@ -2447,15 +2925,8 @@ export const register: Register = (on, options) => {
     if (here === null) {
       return next(e)
     }
-    const parts = $.ui.resolve(e)
-    const { Box } = parts
 
-    return (
-      <Box flexDirection="column">
-        {await next(e)}
-        {overlay(k, parts, look, here.site, here.spot)}
-      </Box>
-    )
+    return hosted(k, $.ui.resolve(e), look, here.site, here.spot, await next(e))
   })
 
   // A file change's diff: its patch says what each row holds.
@@ -2502,14 +2973,7 @@ export const register: Register = (on, options) => {
     if (here === null) {
       return next(e)
     }
-    const parts = $.ui.resolve(e)
-    const { Box } = parts
 
-    return (
-      <Box flexDirection="column">
-        {await next(e)}
-        {overlay(k, parts, look, here.site, here.spot)}
-      </Box>
-    )
+    return hosted(k, $.ui.resolve(e), look, here.site, here.spot, await next(e))
   })
 }

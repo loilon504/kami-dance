@@ -192,8 +192,7 @@ set -g allow-passthrough on
 set -g focus-events on
 ```
 
-Until then she is block characters, and the mod writes these steps in the chat (or Claude Code's own reason, after
-`Claude says:`). To undo, set the two back to the values you noted with `tmux set -g`, and delete the lines from
+Until then she is block characters, and the mod writes these steps in the chat and in the menu. To undo, set the two back to the values you noted with `tmux set -g`, and delete the lines from
 `~/.tmux.conf`.
 
 ### Windows Terminal
@@ -206,40 +205,32 @@ Font face to Cascadia Mono. Still boxes? Your Cascadia is older: install the cur
 
 ## Usage
 
-Type `/dance` to open her settings, and `/dance` again (or Esc, or the close button) to close them. Tab or the arrow
-keys move between buttons, and Enter picks one. In Claude Code 2.1.346, in a terminal that draws her with block
-characters, the menu opens beside the chat like this (her preview and two notes follow):
+Type `/dance` to open her settings, and `/dance` again (or Esc) to close them. ↑ and ↓ (or Tab) move from setting
+to setting, ← and → change the one you are on, and a click picks any choice. In Claude Code 2.1.346, in fullscreen
+from 110 columns, the menu opens beside the chat; in a narrower terminal it sits above the prompt. Beside the chat,
+in a terminal that draws her with block characters, it looks like this, with her dancing at the right of the rows on
+her pink stand:
 
 ```text
-Dancer
-  ● on  ○ off
-Height
-  [ − ] 4 rows [ + ]
-  (3 to 15)
-Pictures
-  ● auto  ○ off
-Dances in
-  ● all  ○ messages
-  ○ diffs
-Walking
-  ● on  ○ off
-Background
-  ● light  ○ dark
+Dancer      ● on  ○ off
+Height      [ − ] 4 rows [ + ] (3 to 15)
+Pictures    ● auto  ○ off  · blocks
+Dances in   ● all  ○ messages  ○ diffs
+Walking     ● on  ○ off
+Terminal    only under the auto theme
 
-[ close ]
-Tab or arrows: move between
-buttons · Enter: pick ·
-Esc: close
-
-This terminal (xterm)
-doesn't draw pictures: she
-is drawn in block
-characters (sextants).
-Ghostty, kitty, iTerm2 3.5
-or later, and herdr (after
-one setting) draw her as a
-picture.
+↑↓ move · ←→ change · Esc closes
+This terminal (xterm-256color) doesn't draw pictures: she is
+drawn in block characters (sextants). Ghostty, kitty and
+iTerm2 3.5 or later draw her as a picture; herdr does too with
+CLAUDE_CODE_FORCE_TERMINAL_IMAGES=1.
+Saved for every later session; each change reloads the mod.
 ```
+
+Beside a row's choices, a dim tag says what she is where it differs from what is set: `· blocks` or `· real picture`
+under Pictures, `· paused` under Walking while Reduce motion holds her still. Above the prompt the rows, her (when she
+fits) and one short line sit side by side; where there is room for only some of the rows, that line starts with the
+ones out of view (`↓ Walking, Terminal`), and ↑ ↓ bring them in.
 
 The menu and the mod's notes are in English, or in Vietnamese when Claude's Language setting is Vietnamese (with none
 set, when your locale is: the first of `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` and `LANG` that is set, such as
@@ -252,7 +243,7 @@ set, when your locale is: the first of `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` and `
 | Pictures | Real pictures | auto: a real picture where the terminal can draw one; off: always block characters, lighter on the machine | auto |
 | Dances in | Where she dances | all: messages and diffs; messages; diffs | all |
 | Walking | Walking | on; off: she dances in place | on |
-| Background | Terminal background (for diffs under the auto theme) | light, dark (used only under the `auto` theme) | light; dark with the dark install line |
+| Terminal | Terminal background (for diffs under the auto theme) | light, dark (used only under the `auto` theme) | light; dark with the dark install line |
 
 Quick commands, without opening the menu:
 
@@ -268,13 +259,13 @@ Every setting is saved and used in all later sessions. Each change reloads the m
 ### Themes
 
 The background behind her in a diff is made for Claude's light and dark themes. Under the `auto` theme the mod can't
-tell whether the terminal's background is light or dark, so it goes by the Background setting (the dark install line
+tell whether the terminal's background is light or dark, so it goes by the Terminal setting (the dark install line
 sets dark). Under the colorblind-friendly and ANSI-only themes the mod doesn't know the diff's colours, so in a
 diff she dances only beside the rows it leaves uncoloured.
 
 ### The lines under the menu
 
-Under the keys, one line says how she is drawn here and what to do; then she is shown at the chosen height.
+She dances beside the rows at the chosen height. Under the keys, one line says how she is drawn here and what to do.
 
 <details>
 <summary>What each line says</summary>
@@ -289,6 +280,7 @@ Under the keys, one line says how she is drawn here and what to do; then she is 
 | `Started with claude --bg` | a background session | nothing: [why a background session can't](#in-a-background-session) |
 | `Claude doesn't draw pictures here` | Claude refused pictures; the fix follows | [the fixes](#she-is-block-characters) |
 | `Claude isn't in fullscreen mode` | she can't dance at all | type `/tui fullscreen` |
+| `She is hidden` | Dancer is `off`: no look at her, the rows that shape her dim | set Dancer to `on` |
 
 </details>
 
