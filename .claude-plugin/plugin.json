@@ -1,8 +1,9 @@
 {
   "name": "kami-dance",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "author": { "name": "loilon504" },
   "description": "A girl dances beside Claude's replies and in the red and green rows of its diffs, walking left and right and scrolling with the words. She is a real picture in Ghostty, kitty, iTerm2 3.5 and herdr, block characters elsewhere; /dance opens her settings. An unofficial, non-commercial fan work: she is from Shigure Ui's music video \"Shukusei!! Loli Kami Requiem☆\".",
+  "types": "./types/kami-dance.d.ts",
   "userConfig": {
     "show": {
       "type": "string",

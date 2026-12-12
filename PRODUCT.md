@@ -52,9 +52,10 @@ fails below 58 frames a second.
   other terminals (Windows Terminal, ...) and every background session (`claude --bg` / `claude attach`) get block
   characters.
 - Claude's light and dark themes: under `auto` the mod cannot tell the terminal's background, so the user picks it.
-- The `/dance` menu is keyboard only: Tab or arrows move, Enter picks, Esc or `/dance` closes. Below it: a preview of
-  her at the chosen height, a Check line (does Claude accept her pictures here) and a Smoothness line (frames a
-  second, slowest 1% gap, time to make a frame).
+- The `/dance` menu: ↑ ↓ (or Tab) move from setting to setting, ← → change one, a click picks any choice, Esc or
+  `/dance` closes. Beside the rows (under them where the dock is narrow): a preview of her at the chosen height on
+  her stand; under them, how she is drawn here with a Check line (does Claude accept her pictures here) and a
+  Smoothness line (frames a second, slowest 1% gap, time to make a frame).
 - Troubleshooting runs through the chat line that starts with `kami-dance` and the `KAMI_DANCE_LOG` file.
 - Moving pictures need a graphics card; without one (for example WSL) the user turns real pictures off or hides her.
 
@@ -62,7 +63,7 @@ fails below 58 frames a second.
 
 - Settings (each a `userConfig` entry in `.claude-plugin/plugin.json`, saved for every later session, each change
   reloads the mod). The `/dance` menu's choices are the same words as `/config`'s: Dancer on/off; Height 3 to 15
-  rows; Pictures auto/off; Dances in all/messages/diffs; Walking on/off; Background light/dark (the terminal's
+  rows; Pictures auto/off; Dances in all/messages/diffs; Walking on/off; Terminal light/dark (the terminal's
   background, for a diff's colours under the auto theme). Quick commands: `/dance on`, `/dance off`, `/dance 12`,
   `/dance on 12`.
 - Terminal surface: monospaced cells, `Box`/`Text` layout, foreground and background colours, bold and dim; no
