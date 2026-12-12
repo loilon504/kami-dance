@@ -6,7 +6,7 @@ mới biết terminal vẽ cô có đẹp và mượt không. Làm danh sách n�
 ## Chuẩn bị (một lần)
 
 ```sh
-git clone -b image-smooth https://github.com/loilon504/kami-dance.git ~/kami-dance
+git clone https://github.com/loilon504/kami-dance.git ~/kami-dance
 claude --version   # ghi lại số phiên bản
 sw_vers -productVersion; uname -m   # macOS và chip (arm64 = Apple Silicon)
 ```

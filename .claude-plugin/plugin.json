@@ -1,8 +1,8 @@
 {
   "name": "kami-dance",
-  "version": "0.12.1",
+  "version": "0.13.0",
   "author": { "name": "loilon504" },
-  "description": "The Loli Kami Requiem dancer over empty room in the chat and in the red and green rows of a file change's diff, a real picture in kitty and Ghostty, sextant block characters elsewhere: she stands on a small stand, resting on a line of words where one runs under it, walks left and right at the right of the room, scrolls with the words and moves on when her spot leaves the screen. /dance opens her settings",
+  "description": "A girl dances beside Claude's replies and in the red and green rows of its diffs, walking left and right and scrolling with the words. She is a real picture in Ghostty, kitty, iTerm2 3.5 and herdr, block characters elsewhere; /dance opens her settings. An unofficial, non-commercial fan work: she is from Shigure Ui's music video \"Shukusei!! Loli Kami Requiem☆\".",
   "userConfig": {
     "show": {
       "type": "string",
@@ -21,7 +21,7 @@
     "pictures": {
       "type": "string",
       "title": "Real pictures",
-      "description": "auto: a real picture where the terminal draws one (kitty, Ghostty), sextant block characters elsewhere and in a background session (claude --bg); off: block characters everywhere, lighter on a machine with no graphics card",
+      "description": "auto: a real picture where the terminal draws one (Ghostty, kitty, iTerm2 3.5 or later, herdr with CLAUDE_CODE_FORCE_TERMINAL_IMAGES), sextant block characters elsewhere and in a background session (claude --bg); off: block characters everywhere, lighter on a machine with no graphics card",
       "options": ["auto", "off"],
       "default": "auto"
     },
@@ -41,7 +41,7 @@
     },
     "autoTheme": {
       "type": "string",
-      "title": "Diff colours under the auto theme",
+      "title": "Terminal background (for diffs under the auto theme)",
       "description": "Under Claude's auto theme a mod cannot tell a light terminal from a dark one: say which, so the cells around her in a diff match its red and green rows",
       "options": ["light", "dark"],
       "default": "light"

@@ -6,12 +6,28 @@ import type { ClientSurface } from 'claude-code'
 // a fresh one waits at each of the engine's frames. The hooks' own clock runs
 // long where a trip through the engine's main thread is slow (11 ms or more a
 // tick on a macOS VM, whatever period it is asked); the frame clock is the one
-// the pictures go out on.
+// the pictures go out on. Where the viewer asked for less motion it says
+// 'still' once and no more frames go by: she holds the drawing she shows;
+// 'moving' once they no longer ask.
 
 export default function Pulse(_props: unknown, surface: ClientSurface<{ started: true }>) {
   if (surface.state === undefined) {
     let frame = 0
+    let wasStill = false
     surface.every(8, () => {
+      if (surface.isMotionReduced) {
+        if (!wasStill) {
+          wasStill = true
+          surface.post('still')
+        }
+        return
+      }
+      if (wasStill) {
+        // One post a frame at most: 'moving' alone, the frames from the next.
+        wasStill = false
+        surface.post('moving')
+        return
+      }
       frame += 1
       surface.post(frame)
     })
