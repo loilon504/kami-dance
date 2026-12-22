@@ -1338,8 +1338,8 @@ test('under herdr, where Claude draws her picture’s alt, she turns to sextants
   expect(JSON.stringify(await ui.drawn({ in: 'dancer' }))).toContain('▀')
   expect(lines).toHaveLength(1)
   expect(lines[0]).toStartWith('Claude doesn\'t draw pictures here')
-  expect(lines[0]).toContain('"CLAUDE_CODE_FORCE_TERMINAL_IMAGES": "1"')
-  expect(lines[0]).toContain('~/.claude/settings.json')
+  expect(lines[0]).toContain('export CLAUDE_CODE_FORCE_TERMINAL_IMAGES=1')
+  expect(lines[0]).toContain('~/.zshrc')
 
   // The menu says so, and shows her in sextants.
   const menu = await $.ui.mount({ ...SETTINGS_PANE, surface: 'terminal' })
@@ -1565,6 +1565,86 @@ test('asked for less motion, in block characters she holds one frame', async ($,
   const onScreen = { first: 0, last: LAID_OUT - 1, of: LAID_OUT }
   await ui.redraw({ ...props, onScreen })
   await ui.setMotionReduced(true)
+  await ui.advance(100)
+  await clock.advance(500)
+  await ui.redraw({ ...props, onScreen })
+  const first = JSON.stringify(await ui.drawn())
+  const frame = JSON.stringify(await ui.drawn({ in: 'dancer' }))
+  for (let s = 0; s < 6; s++) {
+    await clock.advance(1000)
+    await ui.redraw({ ...props, onScreen })
+    await ui.advance(1000)
+    expect(JSON.stringify(await ui.drawn())).toBe(first)
+    expect(JSON.stringify(await ui.drawn({ in: 'dancer' }))).toBe(frame)
+  }
+  await ui.unmount()
+})
+
+// In a tab of herdr nobody looks at, or behind another window, she costs
+// nothing: she holds one drawing until the window has the focus again.
+test(
+  'in a window without the focus, in kitty she holds one drawing, and dances on once it is back',
+  { options: { size: '7' }, timeoutMs: 60000 },
+  async ($, on) => {
+    const clock = mock.clock(on)
+    on('env.get', kitty)
+    withPictures(on)
+    const sent: { x: number; png: string }[] = []
+    on('ui.blit', (_, e) => {
+      sent.push({ x: herX(readPng(sourceOf(e), 1)), png: sourceOf(e) })
+
+      return { value: {} }
+    })
+    const props = { text: TEXT, isFirstOfReply: true }
+    const ui = await $.ui.mount({
+      plugin: 'kami-dance',
+      surface: 'terminal',
+      component: 'AssistantMessage',
+      requestId: 'msg-away',
+      viewport: VIEW,
+      props,
+    })
+    const onScreen = { first: 0, last: LAID_OUT - 1, of: LAID_OUT }
+    await ui.redraw({ ...props, onScreen })
+    await clock.advance(1000)
+    expect(sent.length).toBeGreaterThan(30)
+
+    // The pulse beside her hears it on its next frame, and says so.
+    await ui.setWindowFocused(false)
+    await ui.advance(16)
+    await clock.advance(500)
+    await ui.redraw({ ...props, onScreen })
+    const held = sent.length
+    for (let s = 0; s < 10; s++) {
+      await clock.advance(1000)
+    }
+    // Ten seconds on, nothing new: no walk, no other drawing.
+    expect(sent.length - held).toBeLessThanOrEqual(1)
+
+    // Looked at again, she dances on.
+    await ui.setWindowFocused(true)
+    await ui.advance(16)
+    await clock.advance(1000)
+    expect(sent.length - held).toBeGreaterThan(30)
+    await ui.unmount()
+  },
+)
+
+test('in a window without the focus, in block characters she holds one frame', async ($, on) => {
+  const clock = mock.clock(on)
+  on('fs.read', (_, e) => ({ value: spriteFile(e.path) }))
+  const props = { text: TEXT, isFirstOfReply: true }
+  const ui = await $.ui.mount({
+    plugin: 'kami-dance',
+    surface: 'terminal',
+    component: 'AssistantMessage',
+    requestId: 'msg-away-blocks',
+    viewport: VIEW,
+    props,
+  })
+  const onScreen = { first: 0, last: LAID_OUT - 1, of: LAID_OUT }
+  await ui.redraw({ ...props, onScreen })
+  await ui.setWindowFocused(false)
   await ui.advance(100)
   await clock.advance(500)
   await ui.redraw({ ...props, onScreen })

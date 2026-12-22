@@ -28,6 +28,8 @@ type State = { tick: number }
 type Run = { text: string; color?: string; backgroundColor?: string }
 
 const EMPTY = '.'
+// Looks between two posts of the same state: a second at 60 a second.
+const SAY_AGAIN = 60
 
 // The frame to draw now. Every host draws the same frame at the same moment,
 // so the dance goes on without a restart when she moves to another message.
@@ -87,20 +89,25 @@ export default function Dancer(sprite: Sprite, surface: ClientSurface<State>) {
 
   if (surface.state === undefined) {
     let tick = 0
-    // Where the viewer asked for less motion she holds one frame, and the
-    // hooks module hears it ('still'), so she stops walking too; 'moving'
-    // once they no longer ask.
-    let wasStill = false
+    // Where the viewer asked for less motion ('still'), or the window has lost
+    // the focus ('away'), she holds one frame, and the hooks module hears it,
+    // so she stops walking too; 'moving' once neither holds.
+    // Said at the start too (a redraw may mount this anew after she was told to
+    // hold still) and again each second, in case a post was lost.
+    let rest = ''
+    let looks = 0
     // Looked at every frame (as pulse.tsx does), redrawn only when the
     // drawing changes: a timer of 1000 / fps ms lands on the frame after,
     // so at 12 a second most drawings came 100 ms apart and some were lost.
     let shown = -1
     surface.every(8, () => {
-      if (surface.isMotionReduced !== wasStill) {
-        wasStill = surface.isMotionReduced
-        surface.post(wasStill ? 'still' : 'moving')
+      const wanted = surface.isMotionReduced ? 'still' : surface.isWindowFocused ? 'moving' : 'away'
+      looks += 1
+      if (wanted !== rest || looks % SAY_AGAIN === 0) {
+        rest = wanted
+        surface.post(rest)
       }
-      if (wasStill) {
+      if (rest !== 'moving') {
         return
       }
       const now = globalThis.Date?.now?.()

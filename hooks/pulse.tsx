@@ -7,25 +7,31 @@ import type { ClientSurface } from 'claude-code'
 // long where a trip through the engine's main thread is slow (11 ms or more a
 // tick on a macOS VM, whatever period it is asked); the frame clock is the one
 // the pictures go out on. Where the viewer asked for less motion it says
-// 'still' once and no more frames go by: she holds the drawing she shows;
-// 'moving' once they no longer ask.
+// 'still' once, and where the window has lost the focus (another tab of herdr
+// or tmux, another window) 'away' once, and no more frames go by: she holds the
+// drawing she shows; 'moving' once neither holds.
+
+// Looks between two posts of the same state: a second at 60 a second.
+const SAY_AGAIN = 60
 
 export default function Pulse(_props: unknown, surface: ClientSurface<{ started: true }>) {
   if (surface.state === undefined) {
     let frame = 0
-    let wasStill = false
+    // Said at the start too (a redraw may mount this anew after she was told to
+    // hold still), and a rest again each second, in case a post was lost; the
+    // frames say as much of 'moving'.
+    let rest = ''
+    let looks = 0
     surface.every(8, () => {
-      if (surface.isMotionReduced) {
-        if (!wasStill) {
-          wasStill = true
-          surface.post('still')
-        }
+      const now = surface.isMotionReduced ? 'still' : surface.isWindowFocused ? 'moving' : 'away'
+      looks += 1
+      if (now !== rest || (now !== 'moving' && looks % SAY_AGAIN === 0)) {
+        // One post a frame at most: this alone, the frames from the next.
+        rest = now
+        surface.post(now)
         return
       }
-      if (wasStill) {
-        // One post a frame at most: 'moving' alone, the frames from the next.
-        wasStill = false
-        surface.post('moving')
+      if (now !== 'moving') {
         return
       }
       frame += 1
