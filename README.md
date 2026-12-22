@@ -55,7 +55,7 @@ terminal's font.</sub></p>
 
 ## Requirements
 
-- Claude Code 2.1.332 or later (CI tests 2.1.345). `claude update` gets the latest.
+- Claude Code 2.1.332 or later (CI tests 2.1.354). `claude update` gets the latest.
 - Claude Code's fullscreen mode ([step 2](#2-turn-on-fullscreen) turns it on).
 - About 860 MB of disk for her 2090 pictures (a 275 MB download), even in terminals that only draw her with block
   characters. Uninstalling frees it ([how to uninstall](#update-and-uninstall)).
@@ -123,49 +123,20 @@ on Linux. Type `/dance`: the line under the menu says what Claude does in your t
 ### herdr
 
 herdr can draw pictures, but Claude Code doesn't know it yet ([anthropics/claude-code#112311](https://github.com/anthropics/claude-code/issues/112311)),
-so it won't draw them there until you turn them on, once, in `~/.claude/settings.json`. Skip this if you don't use
-herdr: the setting tells Claude to send pictures in every terminal without checking whether it can draw them, so in
-one that can't (VS Code, GNOME Terminal) you may see nothing where she should be. If that happens, delete the line
-again, or set Pictures to `off` in `/dance`.
-
-By hand: add `"CLAUDE_CODE_FORCE_TERMINAL_IMAGES": "1"` to the file's `"env"` section, with a comma between it and the
-line before. With no `"env"` section, add `"env": { "CLAUDE_CODE_FORCE_TERMINAL_IMAGES": "1" }` at the top level. With
-no file, or an empty one, the whole file is:
-
-```json
-{ "env": { "CLAUDE_CODE_FORCE_TERMINAL_IMAGES": "1" } }
-```
-
-<details>
-<summary>Or let a script add it</summary>
-
-It keeps every other setting (the file is re-indented), saves the file as it was before the first run as
-`settings.json.kami-dance.bak`, and if the file isn't valid JSON it stops and changes nothing:
+so it won't draw them there until you turn them on, once. Add this line to your shell's startup file, `~/.zshrc` or
+`~/.bashrc`:
 
 ```sh
-python3 - <<'EOF'
-import json, os, shutil, sys
-path = os.path.expanduser("~/.claude/settings.json")
-text = open(path, encoding="utf8").read() if os.path.exists(path) else ""
-try:
-    settings = json.loads(text) if text.strip() else {}
-except ValueError:
-    sys.exit(path + " is not valid JSON, so nothing was changed")
-if text and not os.path.exists(path + ".kami-dance.bak"):
-    shutil.copy2(path, path + ".kami-dance.bak")
-settings.setdefault("env", {})["CLAUDE_CODE_FORCE_TERMINAL_IMAGES"] = "1"
-json.dump(settings, open(path, "w", encoding="utf8"), indent=2, ensure_ascii=False)
-print("Added CLAUDE_CODE_FORCE_TERMINAL_IMAGES to " + path)
-EOF
+[ -n "$HERDR_ENV" ] && export CLAUDE_CODE_FORCE_TERMINAL_IMAGES=1
 ```
 
-To put the old file back: `mv ~/.claude/settings.json.kami-dance.bak ~/.claude/settings.json`.
+Then open a new herdr tab and run `claude` there. Until you do, she dances in block characters, and the mod writes the
+line to add in the chat. `$HERDR_ENV` is set only inside herdr, so other terminals still decide for themselves. To
+undo, delete the line.
 
-</details>
-
-Then restart Claude, and run `claude` as usual, inside herdr or straight in Ghostty. Until you do, she still dances in
-block characters, and the mod writes in the chat the line to add. It has to be in `~/.claude/settings.json`: an alias,
-or a mod setting the variable while Claude runs, does not work. To undo, delete the line from the `"env"` section.
+The variable has to be in the environment Claude starts with. Until 0.14.0 this page put it in the `"env"` section of
+`~/.claude/settings.json`; that worked in Claude Code 2.1.346 and no longer does in 2.1.354. If you added it there,
+move it.
 
 ### tmux
 
@@ -296,6 +267,8 @@ on (the menu says so instead), or in block characters there is no Smoothness.
   filmed there&nbsp;yet).
 - When a long line of text runs right under her, her stand rests on it.
 - When her spot scrolls off the screen, she moves to another spot that is in view.
+- She dances only in the window or tab you are in: elsewhere she holds still, so ten open sessions cost about as much
+  as one.
 
 ## Troubleshooting
 
@@ -384,7 +357,7 @@ claude plugin uninstall kami-dance@kami-dance
 claude plugin marketplace remove kami-dance
 ```
 
-If you added `CLAUDE_CODE_FORCE_TERMINAL_IMAGES` for [herdr](#herdr), delete it from `~/.claude/settings.json`.
+If you added `CLAUDE_CODE_FORCE_TERMINAL_IMAGES` for [herdr](#herdr), delete it from `~/.zshrc` or `~/.bashrc`.
 
 ## For mod developers
 
@@ -459,8 +432,13 @@ walks, 63.9 frames a second reached the terminal, the slowest 1% of them 16.8 ms
 gaps there follow Claude's own redraws (15.7 ms apart in the middle). The menu's Smoothness measures one step earlier,
 the frames the mod hands to Claude.
 
+With kami-dance 0.15.0 and Claude Code 2.1.354 on the same laptop, at height 6: 64 frames a second as she walks, and
+about 54 once they have gone through herdr 0.9.5, which redraws at most once each 16 ms. A session in a herdr tab out
+of view uses 0.007 of a core, herdr's work included; with 0.14.0 it was 0.34.
+
 - `--fresh-home` uses a new home folder (as on CI; needs `ANTHROPIC_API_KEY` set to any value).
-- `--terminal herdr` tries herdr with only the `env` in settings; `--terminal herdr-bare` tries herdr with nothing set
+- `--away` takes the focus from the window for a while: she must send nothing until it is back.
+- `--terminal herdr` tries herdr with the variable set; `--terminal herdr-bare` tries herdr with nothing set
   up (she must fall back to block characters).
 - CI (`.github/workflows/ci.yml`) runs these on Ubuntu.
 - Testing on a real Mac (Ghostty, kitty, iTerm2): [docs/mac-checklist.md](docs/mac-checklist.md), in Vietnamese.

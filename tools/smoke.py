@@ -7,13 +7,15 @@ slowest 1% are under --max-p99 ms apart.
 
 usage: python3 -I tools/smoke.py [--size 7] [--seconds 30] [--out DIR] [--fresh-home]
                                  [--terminal kitty|herdr|herdr-bare|plain]
-                                 [--min-fps 58] [--max-p99 25] [--claude PATH]
+                                 [--min-fps 58] [--max-p99 25] [--away] [--claude PATH]
   --fresh-home  a new HOME seeded to skip onboarding and the trust dialog, as on CI; needs ANTHROPIC_API_KEY set
                 (any value: the session is only shown, nothing is asked of the model)
-  --terminal    kitty (default): pictures forced on; herdr: herdr's env, pictures turned on by the settings env alone
-                (CLAUDE_CODE_FORCE_TERMINAL_IMAGES in --settings, no variable in the environment); herdr-bare:
-                herdr's env and nothing else, Claude refuses pictures and she must fall back to block characters;
-                plain: none, block characters from the start
+  --terminal    kitty (default): pictures forced on; herdr: herdr's env, pictures turned on as the README says
+                (CLAUDE_CODE_FORCE_TERMINAL_IMAGES in the environment); herdr-bare: herdr's env and nothing else,
+                Claude refuses pictures and she must fall back to block characters; plain: none, block characters
+                from the start
+  --away        the terminal loses the focus for AWAY_SECONDS before the end's last 5 s: she must send no picture
+                while it is gone, and dance on when it is back (the only checks then)
 Writes <out>/smoke.bin (+ .meta.json), <out>/kami.log, <out>/result.json. Exit 0 on a pass.
 """
 import json
@@ -32,6 +34,7 @@ import ptyrun  # noqa: E402
 
 MOD = Path(__file__).resolve().parent.parent
 SESSION = "3a1f0c52-7d9e-4b6a-9a51-6b0d2f1e8c11"
+AWAY_SECONDS = 8
 REPLY = "\n".join(
     ["Here is the plan:", ""]
     + [f"- step {c}" for c in "abcdefghijklmnop"]
@@ -118,9 +121,12 @@ def main() -> int:
     elif terminal in ("herdr", "herdr-bare"):
         env.update(TERM="xterm-256color", TERM_PROGRAM="herdr", TERM_PROGRAM_VERSION="0.9.5")
         if terminal == "herdr":
-            settings["env"] = {"CLAUDE_CODE_FORCE_TERMINAL_IMAGES": "1"}
+            env["CLAUDE_CODE_FORCE_TERMINAL_IMAGES"] = "1"
     else:
         env.update(TERM="xterm-256color")
+    back = seconds - 5
+    if "--away" in args:
+        keys += [(back - AWAY_SECONDS, b"\x1b[O"), (back, b"\x1b[I")]
     log = out / "kami.log"
     log.unlink(missing_ok=True)
     env["KAMI_DANCE_LOG"] = str(log)
@@ -139,7 +145,16 @@ def main() -> int:
     result["pictures"] = "pictures: true" in text and not result["refused"]
     walking = result.get("walking", {})
     checks = {}
-    if terminal == "plain":
+    if "--away" in args:
+        # Half a second for the last frames on their way, and one to dance on.
+        frames, _ = meter.frames_of(record)
+        count = lambda a, b: sum(a <= t <= b for t in frames)
+        result["away"] = {"before": count(start, back - AWAY_SECONDS), "gone": count(back - AWAY_SECONDS + 0.5, back),
+                          "back": count(back + 1, seconds - 0.5)}
+        checks["pictures drawn"] = result["pictures"] and result["away"]["before"] > 0
+        checks["none sent while away"] = result["away"]["gone"] <= 1
+        checks["dances on when back"] = result["away"]["back"] > 30
+    elif terminal == "plain":
         checks["block characters"] = "pictures: false" in text and "sprite sextant-" in text
     elif terminal == "herdr-bare":
         checks["pictures refused"] = result["refused"]

@@ -882,9 +882,12 @@ type Kami = {
   // walked, since the last walk ended.
   pulses: number
   // The drawing she holds where the viewer asked for less motion (a Client's
-  // `isMotionReduced`, posted as 'still'): she stands where she is, on it.
+  // `isMotionReduced`, posted as 'still') or looks elsewhere (its window
+  // without the focus, posted as 'away'): she stands where she is, on it.
   // Null while she dances.
   still: number | null
+  // She holds still only because the window has no focus.
+  isAway: boolean
   // Where the log goes (KAMI_DANCE_LOG); none, it is kept in memory alone.
   logPath?: string
   // The props last handed to ./dancer.tsx, kept while the window and her
@@ -1255,11 +1258,11 @@ function pictureFix(k: Kami, isLines: boolean): string {
   if (k.program === 'herdr') {
     return say(k, {
       en:
-        'Claude doesn\'t know yet that herdr draws pictures: in ~/.claude/settings.json, add ' +
-        '"CLAUDE_CODE_FORCE_TERMINAL_IMAGES": "1" to the "env" section (make one if there is none), then restart Claude.',
+        'Claude doesn\'t know yet that herdr draws pictures: add the line ' +
+        '"export CLAUDE_CODE_FORCE_TERMINAL_IMAGES=1" to ~/.zshrc or ~/.bashrc, then start Claude from a new herdr tab.',
       vi:
-        'Claude chưa nhận ra herdr vẽ được ảnh: trong ~/.claude/settings.json, thêm vào mục "env" (tạo nếu chưa có) ' +
-        '"CLAUDE_CODE_FORCE_TERMINAL_IMAGES": "1", rồi mở lại Claude.',
+        'Claude chưa nhận ra herdr vẽ được ảnh: thêm dòng "export CLAUDE_CODE_FORCE_TERMINAL_IMAGES=1" vào ' +
+        '~/.zshrc hoặc ~/.bashrc, rồi mở Claude từ một tab herdr mới.',
     })
   }
 
@@ -1638,9 +1641,13 @@ function drawingOf(k: Kami, now: number): number {
   return k.still ?? drawingAt(now)
 }
 
-// The viewer asked for less motion, or stopped asking (a Client's post): she
-// ends her walk where she is and holds the drawing she shows, or dances on.
-function holdStill($: EngineInterface, k: Kami, isStill: boolean) {
+// The viewer asked for less motion or left the window, or neither holds any
+// more (a Client's post): she ends her walk where she is and holds the drawing
+// she shows, or dances on. A tab nobody sees costs as much as the one in view
+// otherwise: Claude and a multiplexer go through every frame of each.
+function holdStill($: EngineInterface, k: Kami, rest: 'still' | 'away' | 'moving') {
+  const isStill = rest !== 'moving'
+  k.isAway = rest === 'away'
   if (isStill === (k.still !== null)) {
     return
   }
@@ -1649,7 +1656,7 @@ function holdStill($: EngineInterface, k: Kami, isStill: boolean) {
   if (isStill && k.host !== null) {
     keepWalk(k, k.host.spot, now)
   }
-  note(k, isStill ? `motion reduced: she holds drawing ${k.still}` : 'motion back')
+  note(k, isStill ? `${k.isAway ? 'window not in focus' : 'motion reduced'}: she holds drawing ${k.still}` : 'motion back')
   runClock($, k)
   $.ui.invalidate('ui.render')
 }
@@ -2175,6 +2182,7 @@ export const register: Register = (on, options) => {
     wasWalking: false,
     pulses: 0,
     still: null,
+    isAway: false,
     spriteLoads: new Map(),
     longest: new Map(),
     handed: null,
@@ -2307,7 +2315,7 @@ export const register: Register = (on, options) => {
     const isPicture = canPicture && now.pictures !== 'off'
     const isClassic = e.viewport?.isFullscreen === false || k.isClassic
     const isStill =
-      k.still !== null || (await $.settings.read({ key: 'prefersReducedMotion' }).catch(() => undefined)) === true
+      (k.still !== null && !k.isAway) || (await $.settings.read({ key: 'prefersReducedMotion' }).catch(() => undefined)) === true
     const isHidden = now.show === 'off'
     // Beside a row's choices, what she is where it is not what is set: a
     // picture or block characters under Pictures, walking held by Reduce motion.
@@ -2890,15 +2898,18 @@ export const register: Register = (on, options) => {
   // place, only when her drawing has changed).
   on('ui.message', async ($, e, next) => {
     // A Client of hers (her block characters, the pulse beside her picture,
-    // the menu's look at her) says the viewer asked for less motion or stopped.
-    if (e.data === 'still' || e.data === 'moving') {
-      holdStill($, k, e.data === 'still')
+    // the menu's look at her) says the viewer asked for less motion, left the
+    // window, or neither any more.
+    if (e.data === 'still' || e.data === 'away' || e.data === 'moving') {
+      holdStill($, k, e.data)
 
       return {}
     }
     if (e.element !== 'pulse') {
       return next(e)
     }
+    // Frames go by, so she is not to hold still any more.
+    holdStill($, k, 'moving')
     const here = k.host
     if (here === null || !k.isOn || !k.isPicture || here.id !== e.requestId) {
       return {}

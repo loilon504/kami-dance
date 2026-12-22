@@ -48,7 +48,7 @@ fails below 58 frames a second.
 - Needs the latest Claude Code CLI and its fullscreen mode (`/tui fullscreen`); about 860 MB of disk.
 - Installed with `claude plugin marketplace add loilon504/kami-dance`, then `claude plugin install kami-dance@kami-dance`.
 - Terminals: Ghostty and kitty draw her as a real picture; herdr does after
-  `env.CLAUDE_CODE_FORCE_TERMINAL_IMAGES = "1"` in `~/.claude/settings.json` (reported as anthropics/claude-code#112311);
+  `export CLAUDE_CODE_FORCE_TERMINAL_IMAGES=1` in the shell's startup file (reported as anthropics/claude-code#112311);
   other terminals (Windows Terminal, ...) and every background session (`claude --bg` / `claude attach`) get block
   characters.
 - Claude's light and dark themes: under `auto` the mod cannot tell the terminal's background, so the user picks it.
